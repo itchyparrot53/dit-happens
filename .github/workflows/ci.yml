@@ -1,0 +1,74 @@
+# Checks every change on Windows, Mac and Linux.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: Check on ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows, os: windows-2025 }
+          - { name: Mac, os: macos-15 }
+          - { name: Linux, os: ubuntu-22.04 }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+
+      - name: Formatting
+        if: runner.os == 'Linux'
+        run: cargo fmt --check
+      - name: Lints
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Tests
+        run: cargo test --workspace --locked
+
+      - name: Build the app
+        working-directory: desktop
+        run: npx tauri build --ci --no-bundle
+
+      # Neither needs a sound card. See DITHAPPENS_TEST in docs/architecture.md.
+      - name: A silent 50-call run (Windows, Mac)
+        if: runner.os != 'Linux'
+        run: node desktop/test/smoke.mjs target/release/dithappens${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: A silent 50-call run (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a node desktop/test/smoke.mjs target/release/dithappens
+
+      # This drives the window through a feature that only the Windows web view has.
+      - name: Use the app as a new user would
+        if: runner.os == 'Windows'
+        run: node desktop/test/e2e.mjs target/release/dithappens.exe "${{ runner.temp }}/new-user"
+        shell: bash
+      - name: Use the app as a regular would
+        if: runner.os == 'Windows'
+        run: node desktop/test/e2e.mjs target/release/dithappens.exe "${{ runner.temp }}/regular" 9334 regular
+        shell: bash
+
+      - name: Keep pictures of a failure
+        if: failure() && runner.os == 'Windows'
+        uses: actions/upload-artifact@v7
+        with:
+          name: pictures
+          path: |
+            ${{ runner.temp }}/new-user/pictures
+            ${{ runner.temp }}/regular/pictures
+          if-no-files-found: ignore
+          retention-days: 7

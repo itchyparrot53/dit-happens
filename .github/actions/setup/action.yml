@@ -1,0 +1,37 @@
+name: Set up the build tools
+description: Rust, Node.js, the Tauri command and, on Linux, the system libraries
+
+inputs:
+  targets:
+    description: Extra Rust targets, separated by commas
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Linux libraries
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y build-essential file libasound2-dev libdbus-1-dev librsvg2-dev libssl-dev libwebkit2gtk-4.1-dev patchelf xdg-utils xvfb
+
+    # Actions from outside GitHub are fixed to an exact commit, so a change there can't reach our downloads unseen.
+    - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 26 Dec 2026
+      with:
+        toolchain: 1.101.0
+        components: clippy, rustfmt
+        targets: ${{ inputs.targets }}
+
+    - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 24
+        cache: npm
+        cache-dependency-path: desktop/package-lock.json
+
+    - name: Tauri command
+      shell: bash
+      working-directory: desktop
+      run: npm ci

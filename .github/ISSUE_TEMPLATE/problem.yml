@@ -1,0 +1,36 @@
+name: Something isn't working
+description: Tell us what went wrong
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what did you see or hear instead?
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Which computer?
+      options: [Windows, Mac, Linux, Raspberry Pi]
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Your system's version, and Dit Happens's from the bottom of its Help page
+      placeholder: Windows 11, Dit Happens 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: sound
+    attributes:
+      label: Sound output
+      description: If it's about sound, what is chosen under "Play sound on" in Settings?
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: A picture helps. Remember that issues are public, so hide your callsign if you'd rather not share it.

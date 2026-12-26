@@ -1,0 +1,9 @@
+# Built files
+/target/
+/dist/
+node_modules/
+/desktop/src-tauri/gen/schemas/
+
+# Working notes that stay on this computer
+/private/
+/.claude/

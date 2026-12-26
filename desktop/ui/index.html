@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dit Happens</title>
+<link rel="stylesheet" href="app.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+
+<div class="bar" id="top" hidden><header><strong>Dit Happens</strong>
+  <nav aria-label="Main"><button data-go="home">Practice</button><button data-go="training">Training</button><button data-go="progress">Progress</button><button data-go="settings">Settings</button><button data-go="help">Help</button></nav>
+  <button class="who" id="who1" data-go="settings" data-at="sCall"></button></header></div>
+<main>
+<p id="note" class="note" role="alert" hidden></p>
+
+<section id="welcome" hidden>
+  <div class="card">
+    <p class="muted stepText" id="wStep"></p>
+    <div class="steps" aria-hidden="true"><i></i><i></i><i></i></div>
+
+    <form id="w1">
+      <h1 tabindex="-1"><label for="wCall">What's your callsign?</label></h1>
+      <p class="muted" id="wCallHelp">It goes on your scores and stays on this computer.</p>
+      <input id="wCall" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="wCallHelp wCallError">
+      <p id="wCallError" class="bad" role="alert"></p>
+      <div class="ends"><button type="button" class="btn" id="wSkip">I don't have one yet</button><button class="btn main">Continue</button></div>
+    </form>
+
+    <div id="w2">
+      <h1 tabindex="-1">Can you hear the Morse?</h1>
+      <p class="muted">Play a test, then set a comfortable volume.</p>
+      <div class="stack">
+        <label for="wOutput">Play sound on</label><select id="wOutput"></select>
+        <p id="wRadio" class="bad" role="status"></p>
+        <label for="wVolume">Volume</label><div class="row tight"><input id="wVolume" type="range" min="0" max="100" step="5"><span data-volume></span></div>
+        <button class="btn" id="wTest">Play a test</button>
+        <p id="wSoundError" class="bad" role="alert"></p>
+      </div>
+      <div class="ends"><button class="btn" data-back="1">Back</button><button class="btn main" id="wSoundNext">Continue</button></div>
+    </div>
+
+    <div id="w3">
+      <h1 tabindex="-1">How fast can you copy callsigns?</h1>
+      <p class="muted">A rough guess is fine. The speed adjusts after every call.</p>
+      <fieldset class="choices"><legend class="sr">Starting speed</legend>
+        <label id="wKeep"><input type="radio" name="sp" value="keep"> Keep my speed <b></b></label>
+        <label><input type="radio" name="sp" value="12"> I'm still learning <b>12 WPM</b></label>
+        <label><input type="radio" name="sp" value="20" checked> Not sure, or a bit rusty <b>20 WPM</b></label>
+        <label><input type="radio" name="sp" value="28"> Comfortable on the air <b>28 WPM</b></label>
+        <label><input type="radio" name="sp" value="40"> Contest speed <b>40 WPM</b></label>
+      </fieldset>
+      <button class="btn" id="hear">Hear this speed</button>
+      <div class="ends"><button class="btn" data-back="2">Back</button><button class="btn main" id="welcomeGo">Finish</button></div>
+    </div>
+  </div>
+</section>
+
+<section id="home" class="mid" hidden>
+  <h1 tabindex="-1">Type each callsign you hear</h1>
+  <p>Get it right and the next one is faster. Miss it and the next one is slower.</p>
+  <div id="homeAlert" class="note bad" role="alert" hidden><span></span><button class="btn small" data-go="settings" data-at="sOutput">Choose sound output</button></div>
+  <div class="dial" id="dialHome" aria-hidden="true"></div>
+  <div class="row"><label for="start">Starting speed</label><button class="btn square" id="slower" aria-label="Slower">−</button><select id="start"></select><button class="btn square" id="faster" aria-label="Faster">+</button><button class="btn" id="hearStart">Hear it</button></div>
+  <button class="link" id="settled" hidden></button>
+  <div class="starts">
+    <button class="btn main start" data-run="standard"><b>Start 50 calls<kbd>F5</kbd></b><span>Counts towards your best score</span></button>
+    <button class="btn start" data-run="quick"><b>Quick 10</b><span>A short warm-up</span></button>
+    <button class="btn start" id="retry" data-run="stillmissed" hidden><b>Practise misses</b><span></span></button>
+  </div>
+  <ol class="how" id="how"><li>Listen to the callsign</li><li>Type what you heard</li><li>Press Enter for the next one</li></ol>
+  <div class="facts" id="homeFacts"></div>
+  <p class="muted foot"><span id="homeCalls"></span> <span id="homeSound"></span></p>
+</section>
+
+<section id="training" hidden>
+  <h1 tabindex="-1">Training</h1>
+  <p class="muted">Work on particular characters, or practise your own way.</p>
+  <div class="card gap">
+    <h2>What to practise</h2>
+    <div class="set">
+      <label for="tSource">Practise</label>
+      <select id="tSource"><option value="groups">Letters, numbers and symbols</option><option value="abbreviations">Abbreviations and Q codes</option><option value="callsigns">Made-up callsigns</option><option value="list">My own callsign list</option></select>
+    </div>
+    <div id="forGroups" class="gap">
+      <div class="titleRow"><h3 id="hL">Letters</h3><button type="button" class="link" data-all="letters">Select all<span class="sr"> letters</span></button></div><div class="chips" id="letters" role="group" aria-labelledby="hL"></div>
+      <div class="titleRow"><h3 id="hN">Numbers</h3><button type="button" class="link" data-all="numbers">Select all<span class="sr"> numbers</span></button></div><div class="chips" id="numbers" role="group" aria-labelledby="hN"></div>
+      <div class="titleRow"><h3 id="hS">Symbols</h3><button type="button" class="link" data-all="symbols">Select all<span class="sr"> symbols</span></button></div><div class="chips" id="symbols" role="group" aria-labelledby="hS"></div>
+      <div class="set">
+        <span>Characters in each group</span><span class="row tight"><label for="tMin" class="sr">Fewest</label><input id="tMin" type="number" min="1" max="12"> to <label for="tMax" class="sr">Most</label><input id="tMax" type="number" min="1" max="12"></span>
+        <label class="tick"><input type="checkbox" id="tSeparate"> Don't mix letters, numbers and symbols in one group</label>
+      </div>
+    </div>
+    <div id="forCalls" class="set gap"><label for="tSlashed">Calls with a slash, like /P</label><span class="row tight"><input id="tSlashed" type="number" min="0" max="100" step="5"> %</span></div>
+  </div>
+  <div class="card">
+    <h2>Speed</h2>
+    <div class="set">
+      <label for="tStart">Starting speed</label><select id="tStart"></select>
+      <label for="tMode">After each answer</label><select id="tMode"><option value="adaptive">Faster if right, slower if wrong</option><option value="rising">Faster if right, never slower</option><option value="fixed">Stay at the same speed</option></select>
+      <label class="tick"><input type="checkbox" id="tSpaced"> Leave longer gaps between letters, for learners</label>
+    </div>
+    <div class="set gap" id="lettersRow"><label for="tLetters">Send each letter at</label><span class="row tight"><input id="tLetters" type="number" min="8" max="60"> WPM or faster</span></div>
+  </div>
+  <div class="card">
+    <h2>How long</h2>
+    <div class="set">
+      <label for="tCount">Finish after</label><span class="row tight"><input id="tCount" type="number" min="1" max="999"><label for="tFor" class="sr">Count in</label><select id="tFor"><option value="items"></option><option value="minutes">minutes</option></select></span>
+    </div>
+  </div>
+  <div class="card split">
+    <div><h2>Championship rules (HST)</h2>
+    <p class="muted">50 calls, five with a slash, no pausing. Counts towards your best score.</p></div>
+    <button class="btn" data-run="hst">Start an HST run</button>
+  </div>
+  <div class="stick"><button class="btn main" id="tGo">Start training<kbd>F5</kbd></button></div>
+</section>
+
+<section id="run" class="mid" hidden>
+  <h1 class="sr" tabindex="-1">Run in progress</h1>
+  <div class="dial" id="dialRun" aria-hidden="true"></div>
+  <div class="runbar"><span>Call <b id="n">1</b><span id="ofPart"> of <span id="of">50</span></span></span><span id="clock" hidden><b id="left"></b> left</span><span class="progressOnly"><b id="spd"></b></span><span class="progressOnly">Score <b id="tot">0</b></span></div>
+  <label for="entry" class="sr">Callsign you heard</label>
+  <input id="entry" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" aria-describedby="hint">
+  <p id="hint"></p>
+  <div class="row"><button class="btn" id="again">Hear again, half points<kbd>F6</kbd></button><button class="btn" id="pause">Pause<kbd>Esc</kbd></button></div>
+  <div class="last" id="last"></div>
+  <div class="sr" aria-live="assertive" id="say"></div>
+</section>
+
+<section id="paused" class="mid" hidden>
+  <div class="card">
+    <h1 tabindex="-1" id="pausedTitle">Paused</h1><p id="pausedText"></p>
+    <div class="row gap"><button class="btn main" id="cont" aria-describedby="pausedTitle pausedText">Continue<kbd>Enter</kbd></button><button class="btn" id="stop"></button><button class="btn" id="discard">Discard this run</button></div>
+  </div>
+</section>
+
+<section id="results" hidden>
+  <div class="mid">
+    <p class="muted" id="rhead"></p>
+    <h1 tabindex="-1" class="score" id="rscore"></h1>
+    <p id="rline"></p>
+    <div class="note plain" id="unsaved" role="alert" hidden><p id="unsavedText"></p><button class="btn small" id="saveAgain">Try again</button><button class="btn small" id="copyResults">Copy results</button></div>
+    <div class="row gap"><button class="btn" id="fix"></button><button class="btn" id="goAgain">Go again<kbd>F5</kbd></button></div>
+  </div>
+  <div class="facts" id="rfacts"></div>
+  <div class="block"><h2>Speed through the run</h2><div id="trace"></div></div>
+  <div class="block"><div class="titleRow"><h2 id="callsTitle"></h2><button class="link" id="allCalls"></button></div><div class="wide" id="calls"></div></div>
+  <button class="link" id="delete">Delete this run</button>
+</section>
+
+<section id="progress" hidden>
+  <h1 tabindex="-1" id="progressTitle"></h1>
+  <div class="card mid gap" id="noRuns"><h2>No runs yet</h2><p>Your speed, scores and the characters you mix up will show here.</p><button class="btn main" data-run="quick">Start with 10 calls</button></div>
+  <div id="hasRuns">
+    <p class="muted">Fastest clean copy in each full run. Clean means right first time, without hearing it again.</p>
+    <div class="row" id="whoRow"><label for="who">Operator</label><select id="who" class="btn"></select></div>
+    <div class="gap" id="trend"></div>
+    <div class="block"><h2>Characters you mix up</h2><div id="mixups"></div><button class="btn gap" id="retry2" data-run="stillmissed" hidden></button></div>
+    <div class="block"><div class="titleRow"><h2>Runs</h2><button class="link" id="export">Export as CSV</button></div><p class="bad" id="damaged" hidden></p><div class="wide" id="runs"></div><button class="link" id="moreRuns" hidden></button></div>
+  </div>
+</section>
+
+<section id="settings" hidden>
+  <h1 tabindex="-1">Settings</h1>
+  <p class="muted">Changes are saved as you make them.</p>
+  <div class="card gap">
+    <h2>You</h2>
+    <div class="set">
+      <label for="sCall">Your callsign</label><div><input id="sCall" type="text" maxlength="12" autocomplete="off" spellcheck="false" aria-describedby="sCallHelp"><p class="muted" id="sCallHelp">Goes on your scores. Stays on this computer.</p></div>
+      <label for="sUnit">Show speed in</label><select id="sUnit"><option value="wpm">Words per minute (WPM)</option><option value="cpm">Characters per minute (CPM)</option></select>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Sound</h2>
+    <div class="set">
+      <label for="sOutput">Play sound on</label><div><select id="sOutput"></select><p id="sRadio" class="bad" role="status"></p></div>
+      <label for="sVolume">Volume</label><span class="row tight"><input id="sVolume" type="range" min="0" max="100" step="5"><span data-volume></span><button class="btn small" id="sTest">Test sound</button></span>
+      <label for="sPitch">Pitch</label><select id="sPitch"><option value="500">500 Hz</option><option value="600">600 Hz</option><option value="660">660 Hz</option><option value="700">700 Hz</option><option value="800">800 Hz</option><option value="900">900 Hz</option><option value="1000">1000 Hz</option><option value="1200">1200 Hz</option></select>
+      <label class="tick"><input type="checkbox" id="sVary"> Change the pitch for each call</label>
+      <label class="tick"><input type="checkbox" id="sEnd"> Send AR at the end of a run</label>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Callsigns to practise</h2>
+    <div class="set">
+      <label for="sCalls">Use callsigns from</label><select id="sCalls"><option value="made">Made up by Dit Happens</option><option value="list"></option></select>
+      <span>Your own list</span><div><button class="btn small" id="sLoad">Load a text file</button><input type="file" id="sFile" accept=".txt,.csv,.scp,.dta,text/plain" hidden><p id="listResult" role="status"></p><p class="muted">One callsign per line. Scores from your own list are kept separate.</p></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Display and speech</h2>
+    <div class="set">
+      <label for="sTheme">Appearance</label><select id="sTheme"><option value="">Match my computer</option><option value="light">Light</option><option value="dark">Dark</option></select>
+      <label for="sSize">Text size</label><select id="sSize"><option value="">Standard</option><option value="large">Large</option></select>
+      <label for="sSpeech">Read each result aloud</label><div><select id="sSpeech"><option value="off">No</option><option value="reader">With my screen reader</option><option value="voice">With the computer's voice</option></select><p class="muted">The next call then waits for Enter, so speech never covers the Morse.</p></div>
+      <label class="tick"><input type="checkbox" id="sHide"> Hide speed and score during a run</label>
+    </div>
+  </div>
+  <button class="link" id="setupAgain">Go through the first-time setup again</button>
+</section>
+
+<section id="help" hidden>
+  <h1 tabindex="-1">Help</h1>
+  <div class="card gap">
+    <h2>How it works</h2>
+    <p>You hear a callsign in Morse. Type it and press Enter. Get it right and the next one is faster; miss it and the next one is slower. You soon settle at the edge of what you can copy, which is where practice helps most.</p>
+  </div>
+  <div class="card">
+    <h2>Keys</h2>
+    <table class="keys"><tbody>
+      <tr><td><kbd>Enter</kbd></td><td>Send your answer, once the call has finished</td></tr>
+      <tr><td><kbd>F5</kbd></td><td>Start, or go again</td></tr>
+      <tr><td><kbd>F6</kbd></td><td>Hear the call again, once, for half points</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>Pause (not in HST runs)</td></tr>
+      <tr><td><kbd>Page Up</kbd> <kbd>Page Down</kbd></td><td>Volume, during a run</td></tr>
+      <tr><td><kbd>F1</kbd></td><td>This page</td></tr>
+    </tbody></table>
+    <p class="gap">If "/" is hard to reach on your keyboard, a dash works too. On a Mac, you may need to hold Fn with the F keys.</p>
+  </div>
+  <div class="card">
+    <h2>How points work</h2>
+    <p>Points are worked out exactly as in RufzXP. Faster calls are worth much more, longer calls a little more, and a quick answer keeps more of the points.</p>
+    <p>One error leaves a quarter of the points, two leave a ninth. If more than half the characters are wrong, there are none. Characters are compared by position, so leaving one out near the start also moves the rest.</p>
+    <p>Scores here don't count on RufzXP's world list.</p>
+  </div>
+  <div class="card">
+    <h2>Practising with a radio connected</h2>
+    <p>A radio often appears on your computer as a sound output. Dit Happens only plays on the output you choose in Settings, and pauses if that output disappears. It never moves to another one.</p>
+  </div>
+  <p class="muted">Dit Happens <span id="version"></span>. Free software under the GPL, version 3 or later. RufzXP is by DL4MM and IV3XYM; this is a separate program.</p>
+</section>
+
+<dialog id="ask" aria-labelledby="askTitle"><form method="dialog"><h2 id="askTitle"></h2><p id="askText"></p><div class="row"><button class="btn main" id="askNo" value="no"></button><button class="btn" id="askYes" value="yes"></button></div></form></dialog>
+</main>
+</body>
+</html>

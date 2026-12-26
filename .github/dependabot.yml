@@ -1,0 +1,16 @@
+# Once a month, suggests updates to what we build with, grouped so there is little to read.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      rust: { patterns: ["*"] }
+  - package-ecosystem: npm
+    directory: /desktop
+    schedule: { interval: monthly }
+  - package-ecosystem: github-actions
+    directories: ["/", "/.github/actions/setup"]
+    schedule: { interval: monthly }
+    groups:
+      actions: { patterns: ["*"] }
