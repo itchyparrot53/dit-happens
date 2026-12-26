@@ -21,7 +21,7 @@ body:
     attributes:
       label: Versions
       description: Your system's version, and Dit Happens's from the bottom of its Help page
-      placeholder: Windows 11, Dit Happens 0.1.0
+      placeholder: Windows 11, Dit Happens 0.2.0
     validations:
       required: true
   - type: input

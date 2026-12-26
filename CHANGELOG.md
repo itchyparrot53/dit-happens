@@ -1,6 +1,6 @@
 # Changes
 
-## Next version
+## 0.2.0
 
 - A course, from your first letter to a busy band. The whole syllabus is on one page, and you can start anywhere
 - Lessons for sounds that are easy to confuse, including one made from your own mix-ups
