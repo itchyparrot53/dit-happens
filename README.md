@@ -8,7 +8,7 @@
 ![Runs on Windows, Mac and Linux](https://img.shields.io/badge/runs%20on-Windows%20·%20Mac%20·%20Linux-f4db93?style=for-the-badge&labelColor=e7ebe6)
 ![Licence](https://img.shields.io/badge/Licence-GPL--3.0-f4db93?style=for-the-badge&labelColor=e7ebe6)
 
-**[Download](#download)** ·
+**[Website](https://itchyparrot53.github.io/dit-happens/)** · **[Download](#download)** ·
 **[Quick start](#quick-start)** · **[User guide](docs/guide.md)**
 
 </div>

@@ -62,5 +62,6 @@ The downloads aren't signed, so Windows and macOS warn people. To fix that:
 
 - **The Windows installer's screens** are in `desktop/src-tauri/installer`. They replace pages in Tauri's own installer, so after updating Tauri, install and remove the app by hand once and look at each screen.
 - **Linux builds use Ubuntu 22.04,** because Linux programs don't run on systems older than the one that built them. When GitHub retires it, change `ubuntu-22.04` in both workflows to the oldest one left, and the systems listed in `install.md`.
+- **The website** is in `site`, as plain files with nothing to build. Pushing a change to `main` publishes it. Its download links always point to the newest release. The demo in `site/morse.js` copies the rules in `core/src`, so change both together.
 - **Dependabot** suggests updates once a month. Merge them when the checks pass.
 - **On a private repository,** builds use up a monthly allowance, and Mac time costs about ten times as much as Linux. On a public one they are free.
