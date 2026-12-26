@@ -52,14 +52,24 @@ jobs:
         if: runner.os == 'Linux'
         run: xvfb-run -a node desktop/test/smoke.mjs target/release/dithappens
 
-      # This drives the window through a feature that only the Windows web view has.
+      # These drive the window through a feature that only the Windows web view has.
+      # GitHub runs everything as administrator, where the web view ignores the setting
+      # the test makes for itself and accepts it only for the whole machine:
+      # https://github.com/MicrosoftEdge/WebView2Feedback/issues/5640
+      - name: Let the tests connect to the window
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $key = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-Item -Path $key -Force | Out-Null
+          New-ItemProperty -Path $key -Name 'dithappens.exe' -Value '--remote-debugging-port=9333' -Force | Out-Null
       - name: Use the app as a new user would
         if: runner.os == 'Windows'
         run: node desktop/test/e2e.mjs target/release/dithappens.exe "${{ runner.temp }}/new-user"
         shell: bash
       - name: Use the app as a regular would
         if: runner.os == 'Windows'
-        run: node desktop/test/e2e.mjs target/release/dithappens.exe "${{ runner.temp }}/regular" 9334 regular
+        run: node desktop/test/e2e.mjs target/release/dithappens.exe "${{ runner.temp }}/regular" 9333 regular
         shell: bash
 
       - name: Keep pictures of a failure
