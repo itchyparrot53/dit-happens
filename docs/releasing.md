@@ -54,11 +54,13 @@ Plus checksums and the licences of the packages inside.
 
 The downloads aren't signed, so Windows and macOS warn people. To fix that:
 
-- **Windows:** [SignPath Foundation](https://signpath.org) signs open source projects free of charge. Read [its conditions](https://signpath.org/terms) before applying: SignPath is then named as the publisher, and the project needs a code signing policy.
+- **Windows, without any warning:** the Microsoft Store. Microsoft calls it [the most reliable way to avoid the warning](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation).
+- **Windows, signed downloads:** a signature shows the maker's name, and lets trust carry over from one version to the next. New files still get a warning until enough people have downloaded them. Without a signature, every version starts again from nothing. [SignPath Foundation](https://signpath.org) signs open source projects free of charge. Read [its conditions](https://signpath.org/terms) before applying: SignPath is then named as the publisher, and the project needs a code signing policy.
 - **Mac:** this needs a paid Apple developer account. Tauri explains [what to set up](https://v2.tauri.app/distribute/sign/macos/).
 
 ## Upkeep
 
+- **The Windows installer's screens** are in `desktop/src-tauri/installer`. They replace pages in Tauri's own installer, so after updating Tauri, install and remove the app by hand once and look at each screen.
 - **Linux builds use Ubuntu 22.04,** because Linux programs don't run on systems older than the one that built them. When GitHub retires it, change `ubuntu-22.04` in both workflows to the oldest one left, and the systems listed in `install.md`.
 - **Dependabot** suggests updates once a month. Merge them when the checks pass.
 - **On a private repository,** builds use up a monthly allowance, and Mac time costs about ten times as much as Linux. On a public one they are free.

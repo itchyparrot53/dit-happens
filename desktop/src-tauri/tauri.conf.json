@@ -16,8 +16,19 @@
     "active": true,
     "targets": ["nsis", "dmg", "deb", "rpm", "appimage"],
     "category": "Education",
+    "publisher": "Dit Happens",
+    "homepage": "https://github.com/itchyparrot53/dit-happens",
+    "copyright": "Copyright 2026 the Dit Happens contributors. GPL-3.0-or-later.",
     "shortDescription": "Morse callsign trainer",
     "longDescription": "Hear a callsign in Morse, type it, and the speed adjusts to you. Scores match RufzXP.",
+    "windows": {
+      "nsis": {
+        "installerHooks": "installer/windows.nsh",
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
+        "customLanguageFiles": { "English": "installer/english.nsh" }
+      }
+    },
     "macOS": { "signingIdentity": "-", "minimumSystemVersion": "12.0" },
     "linux": {
       "deb": { "depends": ["libasound2"], "section": "hamradio" },

@@ -8,11 +8,11 @@ Only download it from this project's [Releases page](../../../releases/latest).
 
 1. Download [DitHappens-windows-setup.exe](../../../releases/latest/download/DitHappens-windows-setup.exe) and open it.
 2. If you see "Windows protected your PC", choose **More info**, then **Run anyway**.
-3. Follow the installer. It doesn't need administrator rights.
+3. Press **Install**. It doesn't need administrator rights.
 
 The app uses WebView2, which is part of Windows 11 and up-to-date Windows 10. If it's missing, the installer fetches it from Microsoft.
 
-**To remove it:** Settings, Apps, Dit Happens, Uninstall.
+**To remove it:** Settings, Apps, Dit Happens, Uninstall. Your scores are kept, unless you tick the box to delete them.
 
 ### Without installing, or on a USB stick
 
