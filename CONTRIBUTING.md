@@ -13,7 +13,7 @@ Thank you. Most of what we need isn't code.
 ## With code
 
 1. For anything big, open an issue first, so we can agree before you spend your time.
-2. Build it as the [README](README.md#build-it-yourself) says, and read [how the code fits together](docs/architecture.md).
+2. Build it as the [README](README.md#development) says, and read [how the code fits together](docs/architecture.md).
 3. Before you send a pull request:
 
    ```sh
