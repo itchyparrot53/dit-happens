@@ -24,6 +24,8 @@ graph LR
 3. **Sound goes only where the user chose.** The output may be a radio, so on any failure the run pauses. Nothing ever falls back to another output. See `audio.rs`.
 4. **Saved runs are never rewritten,** except to delete one, and then the old file is kept as `history.bak`. A damaged line is skipped and reported, not thrown away.
 5. **Nothing goes online.**
+6. **Lesson names never change.** Each lesson in `course.rs` has an id that is saved with its runs, and progress through the course is worked out from those runs. Titles and descriptions can change freely.
+7. **Only perfect Morse counts.** A run with real radio sound is marked `real` and never becomes a best score, so scores still compare with RufzXP.
 
 ## Differences between systems
 
@@ -47,7 +49,7 @@ node desktop/test/smoke.mjs target/release/dithappens
 node desktop/test/e2e.mjs target/release/dithappens.exe some/empty/folder
 ```
 
-The first works everywhere. The second is for Windows only and tries nearly every feature. Add `9334 regular` for its second set of checks.
+The first works everywhere. The second is for Windows only and tries nearly every feature. Add `9334 regular` for its second set of checks, and `9335 course` for the course and real radio sound.
 
 | Setting | Effect |
 |---|---|
@@ -56,4 +58,4 @@ The first works everywhere. The second is for Windows only and tries nearly ever
 | `DITHAPPENS_DATA` | The folder to use instead of the usual one |
 | `DITHAPPENS_MARKS` | A file that receives timing marks |
 
-No test can tell whether Morse sounds right. If you change `keyer.rs` or `audio.rs`, please listen to it.
+No test can tell whether Morse sounds right. If you change `keyer.rs`, `band.rs` or `audio.rs`, please listen to it.

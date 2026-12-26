@@ -62,6 +62,9 @@ hear and press Enter. That's it.
 - **Adaptive.** Right goes faster, wrong goes slower. You're always at your edge.
 - **Honest.** "M heard as S." See exactly what you missed, and hear it again.
 - **Personal.** It spots the characters you mix up and builds practice from them.
+- **A full course.** From your first letter to a busy band. Start anywhere.
+- **Real radio sound.** Add static, fading, uneven sending and pile-ups, if you
+  want them.
 - **Familiar.** The same scoring as RufzXP, checked against 218 recorded calls.
 - **Careful.** It never picks an output that looks like your radio, and warns you
   if you do.
@@ -111,6 +114,8 @@ On a Mac laptop, hold `Fn` with the F keys.
 | **50 calls** | The full run. It counts towards your best score. |
 | **Quick 10** | A warm-up. |
 | **Your misses** | Just the calls you still get wrong, a little slower. |
+| **Course** | Lessons in six parts, from two letters to pile-ups. |
+| **Today's practice** | Five minutes made from what you find hard. |
 | **Training** | Characters you choose, abbreviations, made-up callsigns or your own list. Longer gaps for learners. |
 | **HST** | Championship rules: 50 calls, five with a slash, no pausing. |
 

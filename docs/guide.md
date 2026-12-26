@@ -13,13 +13,27 @@ Capital letters don't matter. If "/" is hard to reach, a dash works too. Pressin
 
 **Pause (Esc)** stops the run. When you continue, the same call is sent again for half points, so pausing is never a way to gain. If the sound itself fails, you lose nothing.
 
+If you've done a full run before, a marker on the dial shows where your best run was at the same call, and a line above the box says how many points ahead or behind you are. Settings has a switch for it.
+
 ## Results
 
 You see your score, a chart of your speed, and the calls you missed. **Hear** plays any call again at its original speed. **Practise the ones you missed** sends just those, a little slower.
 
 *Fastest clean copy* is the fastest call you got right first time, without hearing it again.
 
-Only complete runs of 50 calls count towards your best score. Quick runs, training and practice don't.
+Only complete runs of 50 calls count towards your best score. Quick runs, lessons, training and practice don't, and nor does anything with real radio sound.
+
+## The course
+
+**Course** goes from your first letter to a busy band, in six parts: letters, numbers and symbols, sounds that fool you, words and short forms, callsigns, and on the air. Every lesson is on the page. Follow them in order, or open any one you like.
+
+A lesson lets you hear its letters first, then sends them for you to type. Get 90% right to pass. You can take a lesson as often as you like, and your best result is kept. **Send letters at** sets how fast each letter sounds; the gaps between them stay long until you reach the callsign lessons.
+
+**Sounds that fool you** plays characters that are easy to confuse, such as S, H and 5. Its last lesson is made from the ones you've mixed up yourself.
+
+**Today's practice** is five minutes made from what you find hard: characters you mix up and calls you still miss. If you're part way through the letters, it stays with the ones you know.
+
+**Your goal** is a speed and a date. It appears as a line on your progress chart.
 
 ## Progress
 
@@ -37,6 +51,20 @@ If several people share the computer, each can enter their own callsign, and Pro
 | **Finish after** | A number of groups, or a number of minutes |
 
 **HST** follows championship rules: 50 calls, five of them with a slash, and no pausing.
+
+## Real radio sound
+
+Normally each call is perfect Morse in silence. Switch on **Make it sound like a real radio** in Settings to practise with what you'd hear on the air. **Conditions** has three ready-made mixes, or set each part yourself:
+
+| Setting | What you hear |
+|---|---|
+| **Static and crackles** | The hiss of a receiver, with bursts of noise |
+| **Fading** | Signals that sink and come back |
+| **Other stations nearby** | Morse at other pitches that isn't for you |
+| **Uneven sending by hand** | Dots, dashes and gaps that vary, as a person sends them |
+| **Pile-ups** | Up to five stations calling at once. Type any one, and the others call again |
+
+**Hear it** plays a sample. These runs don't count towards your best score, and HST runs always use perfect Morse. The course has its own lessons with this sound, whatever you choose here.
 
 ## Practising your own callsigns
 

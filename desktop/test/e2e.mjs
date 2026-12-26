@@ -1,6 +1,6 @@
 // Drives the built app with real key presses and checks what a user would see.
 // Muted, and kept in its own folder, so it never touches real history.
-// Usage: node e2e.mjs <path to dithappens.exe> <empty working folder> [port] [regular]
+// Usage: node e2e.mjs <path to dithappens.exe> <empty working folder> [port] [regular|course]
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -169,8 +169,160 @@ async function regular() {
 }
 const call_ = () => js(`invoke('test_call')`);
 
+/** Someone learning Morse, then trying real radio sound and racing their best. */
+async function learner() {
+  const lines = () => fs.readFileSync(history, 'utf8').trim().split('\n').map(l => JSON.parse(l));
+  await launch();
+  await click('wSkip'); await until(`!$('w2').hidden`, 'the sound step');
+  await click('wSoundNext'); await until(`!$('w3').hidden`, 'the speed step');
+  await js(`document.querySelector('[name=sp][value=new]').click()`);
+  await click('welcomeGo');
+  await until(`view === 'course'`, 'the course');
+  check('someone new to Morse starts at the course', /First lesson: K and M/.test(await text('nextHead')), await text('nextHead'));
+  check('the whole syllabus is there', await js(`document.querySelectorAll('.path').length === 6 && document.querySelectorAll('[data-lesson]').length === course.paths.flatMap(p => p.lessons).length`));
+  await centred('the course');
+  await picture('c1-course');
+
+  // ---------- a lesson
+  await click('nextGo');
+  await until(`view === 'lesson'`, 'the lesson');
+  check('a lesson lets you hear its letters first', await js(`[...document.querySelectorAll('.key')].map(k => k.getAttribute('aria-label')).join()`) === 'Hear K: dash dot dash,Hear M: dash dash');
+  await js(`document.querySelector('.key').click()`); await sleep(200);
+  check('and they play without a problem', await js(`$('note').hidden`), await text('note'));
+  await centred('the lesson');
+  await picture('c2-lesson');
+  await js(`saveSettings({ course_wpm: 30 })`);
+  await key('F5');
+  await until(`view === 'run'`, 'the lesson to start');
+  await answering();
+  await type(await call()); await key('Enter');
+  await until('run.number === 2', 'the second one');
+  check('a lesson counts what is right, not points', /^Right 100%$/.test(await js(`$('totWord').parentElement.innerText`)) && !/point/.test(await text('last')), await text('last'));
+  await picture('c3-lesson-run');
+  await finishRun([15]);
+  await until(`view === 'results'`, 'the results');
+  check('a good lesson is passed', /Passed/.test(await text('rline')) && /^9\d%/.test(await text('rscore')), [await text('rline'), await text('rscore')]);
+  check('and the next one is offered', await text('nextLesson') === 'Next: R and S', await text('nextLesson'));
+  check('the lesson is named in the history', lines()[0].lesson === 'letters-km' && lines()[0].kind === 'lesson');
+  await centred('lesson results');
+  await picture('c4-lesson-results');
+  await click('nextLesson');
+  await until(`view === 'lesson'`, 'the next lesson');
+  await js(`go('course')`); await until(`view === 'course'`, 'the course');
+  check('the course shows what is passed', /Passed, 9\d%/.test(await js(`document.querySelector('[data-lesson="letters-km"]').innerText`)));
+
+  // Jumping anywhere, and not passing.
+  await js(`document.querySelector('[data-lesson="sounds-sh5"]').click()`);
+  await until(`view === 'lesson'`, 'a later lesson');
+  check('any lesson can be opened', await text('lTitle') === 'S, H and 5');
+  await click('lGo');
+  await until(`view === 'run'`, 'the lesson to start');
+  while (await js(`view === 'run'`)) {
+    await until(`view !== 'run' || run?.phase === 'answering'`, 'the next one');
+    if (!await js(`view === 'run'`)) break;
+    await type('H'); await key('Enter');
+    await until(`view !== 'run' || run?.phase !== 'answering'`, 'the answer');
+  }
+  check('a poor lesson is not passed, and says what is needed', /need 90%/.test(await text('rline')) && await js(`$('nextLesson').hidden`), await text('rline'));
+  await js(`go('home')`); await until(`view === 'home'`, 'the practice screen');
+  check('letters from lessons are not "calls you still miss"', await js(`$('retry').hidden`));
+
+  // ---------- today's practice
+  await js(`go('course')`); await until(`view === 'course'`, 'the course');
+  check('today\'s practice says what it is made from', /S|5/.test(await text('todayAbout')), await text('todayAbout'));
+  await click('todayGo');
+  await answering();
+  check('it lasts five minutes', /^4:5\d|^5:00/.test(await text('left')), await text('left'));
+  await type(await call()); await key('Enter');
+  await until('run.number === 2', 'the next one');
+  await js('clockEnds = performance.now()');
+  await until(`view === 'results'`, 'time to run out');
+  await js(`go('course')`); await until(`view === 'course'`, 'the course');
+  check('and is ticked off for today', /Done today/.test(await text('todayDone')), await text('todayDone'));
+
+  // ---------- a goal, and the best run to race
+  const best = day => ({ id: Date.now() - day * 864e5, callsign: '', kind: 'standard', unit: 'wpm', list: null, complete: true,
+    calls: Array.from({ length: 50 }, (_, i) => ({ sent: 'G4ABC', typed: 'G4ABC', errors: 0, speed: 60 + (i % 3), pitch: 660, max_points: 1100, points: 1000 - day, ms: 900, replayed: false })) });
+  fs.appendFileSync(history, [best(9), best(2)].map(r => JSON.stringify(r) + '\n').join(''));
+  await js(`go('course')`); await sleep(100); await until(`view === 'course'`, 'the course');
+  await js(`$('gSpeed').value = 70; $('goalForm').requestSubmit()`);
+  await until(`!$('goalShown').hidden`, 'the goal');
+  check('a goal says how far there is to go', /70 WPM by/.test(await text('goalText')) && /62 WPM.*days to go.*a week/.test(await text('goalPace')), [await text('goalText'), await text('goalPace')]);
+  await picture('c5-goal');
+  await js(`go('progress')`); await until(`view === 'progress'`, 'progress');
+  check('the goal is a line on the chart', /Goal: 70 WPM/.test(await js(`document.querySelector('text.goal').textContent`)));
+  check('lessons are named in the list of runs', /Lesson: K and M/.test(await text('runs')));
+  await picture('c6-progress');
+  await js(`saveSettings({ start_wpm: 60 }).then(() => begin({ kind: 'standard' }))`);
+  await answering();
+  const beside = () => js(`(() => { const p = document.querySelector('.rival path').getBoundingClientRect(), d = $('dialRun').getBoundingClientRect(); return Math.round(((p.left + p.right) / 2 - (d.left + d.right) / 2) / DIAL_STEP) })()`);
+  await sleep(400);
+  check('the best run starts level on the dial', await beside() === 0, await beside());
+  await type(await call()); await key('Enter');
+  await until('run.number === 2', 'the second call');
+  check('and says how far ahead it is', /points? (ahead of|behind) your best run/.test(await text('raceBy')), await text('raceBy'));
+  await answering(); await sleep(400);
+  await key('Enter'); await until('run.number === 3', 'the third call');
+  await answering(); await sleep(400);
+  check('the marker moves apart from the needle', await beside() !== 0, await beside());
+  await picture('c7-race');
+  await key('Escape'); await until(`view === 'paused'`, 'pause');
+  await click('discard'); await until(`view === 'home'`, 'the practice screen');
+
+  // ---------- real radio sound
+  await js(`goTo('settings', 'bOn')`); await until(`view === 'settings'`, 'settings');
+  check('real radio sound starts switched off', !(await js(`$('bOn').checked`)) && await js(`$('bandParts').hidden`));
+  await click('bOn'); await until(`!$('bandParts').hidden`, 'its controls');
+  await js(`$('bPreset').value = 'rough'; $('bPreset').onchange()`);
+  await until(`settings.band.noise === 75 && $('bNoise').value === '75'`, 'the mix');
+  await js(`$('bFading').value = 30; $('bFading').onchange()`);
+  await until(`settings.band.fading === 30`, 'the change');
+  check('changing one part makes it your own mix', await js(`$('bPreset').value`) === 'own');
+  await js(`$('bCallers').value = 3; $('bCallers').onchange()`);
+  await until(`settings.band.callers === 3`, 'pile-ups');
+  await click('bHear'); await sleep(300);
+  check('it can be heard from settings', await js(`$('note').hidden`), await text('note'));
+  await centred('settings with real radio sound');
+  await js(`$('bandCard').scrollIntoView()`);
+  await picture('c8-band');
+  await js(`go('home')`); await until(`view === 'home'`, 'the practice screen');
+  check('the practice screen says it is on', /won't count/.test(await text('homeCounts')) && !(await js(`$('homeBand').hidden`)));
+  check('and still fits', await js(`document.documentElement.scrollHeight <= innerHeight`), await js('document.documentElement.scrollHeight'));
+  await picture('c9-home');
+  await js(`begin({ kind: 'quick' })`);
+  await until(`run && run.phase === 'sending'`, 'the first pile-up');
+  check('a pile-up says how many are calling', /3 stations are calling/.test(await text('hint')), await text('hint'));
+  await answering();
+  const first = await call();
+  await type(first); await key('Enter');
+  await until(`run.number === 2 && run.phase === 'sending'`, 'the others to call again');
+  check('answering one leaves the others calling', await js('run.stations') === 2 && await call() !== first, await js('run.stations'));
+  await picture('c10-pile-up');
+  await finishRun();
+  await until(`view === 'results'`, 'the results');
+  check('everyone was answered, and it does not count', lines().at(-1).calls.length === 10 && lines().at(-1).real === true && /real radio sound don't count/.test(await text('rline')), await text('rline'));
+  await js(`begin({ kind: 'hst' })`);
+  await answering();
+  check('HST runs stay on perfect Morse', await js('run.stations') === 1 && await js('run.counts'));
+  await js(`stopRun(false)`); await until(`view === 'home'`, 'the practice screen');
+
+  // ---------- looks
+  await js(`saveSettings({ text_size: 'large', theme: 'dark' })`);
+  await send('Emulation.setDeviceMetricsOverride', { width: 520, height: 760, deviceScaleFactor: 1, mobile: false });
+  for (const v of ['course', 'lesson', 'settings', 'progress']) {
+    await js(v === 'lesson' ? `openLesson('sounds-auv4')` : `go('${v}')`);
+    await sleep(80);
+    const over = await js(`document.documentElement.scrollWidth - innerWidth`);
+    check(`${v} fits a narrow window with large text`, over <= 0, `${over} px too wide`);
+    const bad = await js(`[...document.querySelectorAll('#${v} button, #${v} input, #${v} select')].filter(e => e.offsetParent && !(e.labels?.length || e.getAttribute('aria-label') || e.innerText?.trim())).map(e => e.id)`);
+    check(`${v}: every control has a name`, bad.length === 0, bad);
+    await picture(`c11-narrow-${v}`);
+  }
+  check('no errors in the console', errors.length === 0, errors);
+}
+
 try {
-  if (scenario === 'regular') await regular(); else {
+  if (scenario === 'regular') await regular(); else if (scenario === 'course') await learner(); else {
   // ---------- first run
   await launch();
   check('a new user is asked for their callsign first', await js(`view === 'welcome' && document.activeElement.id === 'wCall' && $('w2').hidden && $('w3').hidden`));
@@ -208,7 +360,7 @@ try {
   check('empty progress says how to start', await js(`$('hasRuns').hidden && !$('noRuns').hidden`));
   for (const [w, h] of [[1600, 900], [960, 760]]) {
     await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
-    for (const v of ['home', 'training', 'progress', 'settings', 'help']) { await js(`go('${v}')`); await centred(v + ' at ' + w); }
+    for (const v of ['home', 'course', 'training', 'progress', 'settings', 'help']) { await js(`go('${v}')`); await centred(v + ' at ' + w); }
     await js(`startSetup()`); await centred('setup at ' + w);
     await js(`go('home')`); await sleep(100);
     check(`the whole practice screen fits at ${w}`, await js(`document.documentElement.scrollHeight <= innerHeight`), await js('document.documentElement.scrollHeight'));
@@ -419,7 +571,7 @@ try {
   // ---------- looks: every screen, narrow, large text, dark
   await js(`saveSettings({ text_size: 'large', theme: 'dark' })`);
   await send('Emulation.setDeviceMetricsOverride', { width: 520, height: 760, deviceScaleFactor: 1, mobile: false });
-  for (const v of ['home', 'training', 'progress', 'settings', 'help']) {
+  for (const v of ['home', 'course', 'training', 'progress', 'settings', 'help']) {
     await js(`go('${v}')`);
     await sleep(80);
     const over = await js(`document.documentElement.scrollWidth - innerWidth`);

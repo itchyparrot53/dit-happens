@@ -3,20 +3,24 @@
 pub mod audio;
 mod store;
 
-use audio::{Event, Output, Player};
+use audio::{Bed, Event, Output, Player};
+use dithappens_core::band::{self, Band};
 use dithappens_core::calls;
 use dithappens_core::compare::{align, Mark};
-use dithappens_core::insights::{self, MixUp};
+use dithappens_core::course::{self, Standing};
+use dithappens_core::daily::{self, Focus};
+use dithappens_core::insights::{self, MixUp, Race};
 use dithappens_core::keyer::{self, Speed};
 use dithappens_core::ladder::{Ladder, Unit};
 use dithappens_core::record::{self, CallRecord, RunRecord, Summary};
 use dithappens_core::rng::Rng;
-use dithappens_core::run::{Kind, Phase, Resumed, Run, RunSetup, Sound, SpeedMode};
+use dithappens_core::run::{pile_up, Kind, Phase, Resumed, Run, RunSetup, Sound, SpeedMode};
 use dithappens_core::training::{self, Source, TrainingSpec};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::hash::{BuildHasher, RandomState};
 use std::path::PathBuf;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use store::{Settings, Store};
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindowBuilder};
@@ -45,6 +49,27 @@ struct Active {
     id: u64,
     callsign: String,
     list: Option<String>,
+    lesson: Option<String>,
+    air: Option<Air>,
+}
+
+/// Real radio sound for one run.
+#[derive(Clone)]
+struct Air {
+    band: Band,
+    pitch: f64,
+    /// The background and the sample rate it was made for.
+    bed: Option<(u32, Arc<Vec<f32>>)>,
+}
+
+impl Air {
+    fn new(band: Band, pitch: f64) -> Self {
+        Self {
+            band,
+            pitch,
+            bed: None,
+        }
+    }
 }
 
 struct Session {
@@ -75,18 +100,27 @@ impl App {
         self.began.elapsed().as_secs_f64()
     }
 
-    /// Plays a sound and returns its length in seconds and its id.
-    fn play(&self, session: &mut Session, sound: &Sound) -> Reply<(f64, u32)> {
+    /// Plays a sound and returns its length in seconds and its id. With `air`,
+    /// it sounds like a radio, and `hold` keeps the background going after it.
+    fn play(
+        &self,
+        session: &mut Session,
+        sound: &Sound,
+        air: Option<&mut Air>,
+        hold: bool,
+    ) -> Reply<(f64, u32)> {
         let rate = self.connect(&session.settings)?;
-        let speed = match sound.letter_wpm {
-            Some(letters) => Speed::spaced(sound.wpm, letters),
-            None => sound.wpm.into(),
+        let (samples, bed) = match air {
+            Some(air) => {
+                let samples = band::signals(sound, &air.band, rate, random_seed())
+                    .map_err(|e| e.to_string())?;
+                (samples, Some(background(air, rate, hold)?))
+            }
+            None => (plain(sound, rate)?, None),
         };
-        let samples =
-            keyer::render(&sound.text, speed, sound.pitch, rate).map_err(|e| e.to_string())?;
         let seconds = samples.len() as f64 / f64::from(rate);
         session.last_sound += 1;
-        self.player.play(session.last_sound, samples)?;
+        self.player.play_over(session.last_sound, samples, bed)?;
         Ok((seconds, session.last_sound))
     }
 
@@ -101,7 +135,13 @@ impl App {
     /// Plays a call that belongs to the run. If the sound fails, the run is
     /// paused at no cost to the user.
     fn play_for_run(&self, session: &mut Session, sound: &Sound) -> Reply<f64> {
-        match self.play(session, sound) {
+        // Taken out for a moment, because playing needs the session too.
+        let mut air = session.active.as_mut().and_then(|a| a.air.take());
+        let played = self.play(session, sound, air.as_mut(), true);
+        if let Some(active) = &mut session.active {
+            active.air = air;
+        }
+        match played {
             Ok((seconds, id)) => {
                 session.run_sound = id;
                 Ok(seconds)
@@ -136,6 +176,8 @@ impl App {
             kind: active.run.kind(),
             unit: active.run.unit(),
             list: active.list,
+            lesson: active.lesson,
+            real: active.air.is_some(),
             // A run ended by its timer went as far as was asked.
             complete: active.run.results().len() == active.run.planned()
                 || active.run.time_left(self.now()) == Some(0.0),
@@ -153,6 +195,33 @@ impl App {
             save_error,
         }))
     }
+}
+
+/// The background for a run, made the first time it is needed.
+fn background(air: &mut Air, rate: u32, hold: bool) -> Reply<Bed> {
+    let samples = match &air.bed {
+        Some((made_for, samples)) if *made_for == rate => Arc::clone(samples),
+        _ => {
+            let made = band::background(&air.band, air.pitch, rate, random_seed())
+                .map_err(|e| e.to_string())?;
+            let samples = Arc::new(made);
+            air.bed = Some((rate, Arc::clone(&samples)));
+            samples
+        }
+    };
+    Ok(Bed { samples, hold })
+}
+
+/// A single station, sent by a machine into silence.
+fn plain(sound: &Sound, rate: u32) -> Reply<Vec<f32>> {
+    let speed = match sound.letter_wpm {
+        Some(letters) => Speed::spaced(sound.wpm, letters),
+        None => sound.wpm.into(),
+    };
+    let Some(station) = sound.stations.first() else {
+        return Ok(Vec::new());
+    };
+    keyer::render(&station.text, speed, station.pitch, rate).map_err(|e| e.to_string())
 }
 
 /// Runs made under this callsign, or before one was set.
@@ -189,13 +258,21 @@ struct RunView {
     score: u32,
     replayed: bool,
     can_pause: bool,
+    /// How many stations are calling at once.
+    stations: usize,
+    /// Whether it can become a best score.
+    counts: bool,
+    /// Share of characters copied so far, in a lesson.
+    accuracy: Option<f64>,
     time_left: Option<f64>,
     /// Length of the sound just started.
     sound_seconds: Option<f64>,
 }
 
 impl RunView {
-    fn new(run: &Run, now: f64, sound_seconds: Option<f64>) -> Self {
+    fn new(active: &Active, now: f64, sound_seconds: Option<f64>) -> Self {
+        let run = &active.run;
+        let answered = !run.results().is_empty();
         Self {
             phase: run.phase(),
             kind: run.kind(),
@@ -207,6 +284,9 @@ impl RunView {
             score: run.score(),
             replayed: run.replayed(),
             can_pause: run.kind() != Kind::Hst,
+            stations: run.stations(),
+            counts: run.kind().counts() && active.air.is_none(),
+            accuracy: (run.kind() == Kind::Lesson && answered).then(|| run.accuracy()),
             time_left: run.time_left(now),
             sound_seconds,
         }
@@ -232,6 +312,8 @@ impl From<&CallRecord> for CallView {
 #[derive(Serialize)]
 struct Detail {
     summary: Summary,
+    /// Whether it passed the lesson it belongs to.
+    passed: bool,
     unit: Unit,
     calls: Vec<CallView>,
 }
@@ -240,6 +322,7 @@ impl Detail {
     fn new(run: &RunRecord) -> Self {
         Self {
             summary: run.summary(),
+            passed: course::passes(run),
             unit: run.unit,
             calls: run.calls.iter().map(CallView::from).collect(),
         }
@@ -281,6 +364,32 @@ struct Overview {
     mix_ups: Vec<MixUp>,
     still_missed: usize,
     damaged: usize,
+    /// The best run so far, to race against.
+    race: Option<Race>,
+    goal: Option<GoalView>,
+}
+
+/// How a goal is going.
+#[derive(Serialize)]
+struct GoalView {
+    /// Fastest clean copy in the last few full runs, in WPM.
+    now_wpm: Option<f64>,
+    reached: bool,
+}
+
+/// The course screen.
+#[derive(Serialize)]
+struct CourseView {
+    paths: Vec<course::Path>,
+    standings: HashMap<String, Standing>,
+    /// The lesson to suggest.
+    next: Option<String>,
+    /// The Morse for each character, as dots and dashes.
+    patterns: HashMap<char, &'static str>,
+    pass: f64,
+    today: Focus,
+    /// When today's practice was done lately, newest first.
+    practised: Vec<u64>,
 }
 
 #[derive(Deserialize)]
@@ -296,6 +405,12 @@ enum Request {
     },
     /// Calls missed in any run and not copied since.
     StillMissed,
+    /// One lesson of the course.
+    Lesson {
+        id: String,
+    },
+    /// Five minutes on what the user finds hard.
+    Today,
     /// Calls containing characters the user confuses.
     MixUp {
         sent: char,
@@ -314,6 +429,10 @@ struct Plan {
     letter_wpm: Option<f64>,
     minutes: u32,
     list: Option<String>,
+    lesson: Option<String>,
+    band: Option<Band>,
+    /// Whether several stations may call at once. Only makes sense for calls.
+    crowd: bool,
 }
 
 impl App {
@@ -328,6 +447,9 @@ impl App {
             letter_wpm: None,
             minutes: 0,
             list: None,
+            lesson: None,
+            band: settings.band.on.then(|| settings.band.clone()),
+            crowd: true,
         };
         match request {
             Request::Standard | Request::Quick | Request::Hst => {
@@ -349,6 +471,10 @@ impl App {
                 };
                 plan.kind = kind;
                 plan.list = list_name;
+                if hst {
+                    // Championships use perfect Morse.
+                    plan.band = None;
+                }
             }
             Request::Training => {
                 let spec = &settings.training;
@@ -358,6 +484,7 @@ impl App {
                 plan.speed_mode = spec.speed_mode;
                 plan.letter_wpm = letter_speed(spec);
                 plan.minutes = spec.minutes;
+                plan.crowd = matches!(spec.source, Source::Callsigns | Source::List);
                 if spec.source == Source::List {
                     plan.list = settings.list_name.clone();
                 }
@@ -378,6 +505,14 @@ impl App {
                 if run.kind == Kind::Training {
                     plan.letter_wpm = letter_speed(&settings.training);
                 }
+                if let Some(lesson) = run.lesson.as_deref().and_then(course::find) {
+                    // Again at the lesson's own speed, which doesn't change.
+                    (plan.start_wpm, plan.letter_wpm) = lesson.speeds(settings.course_wpm);
+                    plan.speed_mode = SpeedMode::Fixed;
+                    plan.easier = 0;
+                    plan.band = lesson.band;
+                }
+                plan.crowd = plan.items.iter().all(|c| calls::looks_like_a_call(c));
             }
             Request::StillMissed => {
                 let runs: Vec<RunRecord> = self.my_runs(settings)?;
@@ -391,6 +526,40 @@ impl App {
                 plan.kind = Kind::Review;
                 plan.easier = EASIER;
             }
+            Request::Lesson { id } => {
+                let lesson = course::find(id).ok_or("That lesson isn't in the course.")?;
+                let mix_ups = insights::mix_ups(&self.my_runs(settings)?);
+                plan.items = lesson.items(rng, &mix_ups);
+                (plan.start_wpm, plan.letter_wpm) = lesson.speeds(settings.course_wpm);
+                plan.kind = Kind::Lesson;
+                plan.speed_mode = SpeedMode::Fixed;
+                plan.lesson = Some(lesson.id);
+                plan.band = lesson.band;
+            }
+            Request::Today => {
+                let runs = self.my_runs(settings)?;
+                let list = match &list_name {
+                    Some(_) => Some(self.list()?),
+                    None => None,
+                };
+                plan.items = daily::items(rng, &runs, list.as_deref());
+                plan.kind = Kind::Daily;
+                plan.minutes = daily::MINUTES;
+                if daily::focus(&runs).learning {
+                    plan.start_wpm = settings.course_wpm * course::PACE;
+                    plan.letter_wpm = Some(settings.course_wpm);
+                    plan.speed_mode = SpeedMode::Fixed;
+                    plan.band = None;
+                } else {
+                    plan.list = list_name;
+                    // Where the last few runs settled, and a little easier.
+                    let of_calls = |r: &&RunRecord| r.kind.counts() || r.kind == Kind::Quick;
+                    if let Some(last) = runs.iter().rev().find(of_calls) {
+                        plan.start_wpm = last.summary().settled_wpm;
+                        plan.easier = EASIER;
+                    }
+                }
+            }
             Request::MixUp { sent, typed } => {
                 let pair = [*sent, *typed];
                 plan.items = calls::containing(rng, &pair, DRILL);
@@ -401,6 +570,7 @@ impl App {
                         ..Default::default()
                     };
                     plan.items = training::groups(rng, &spec.tidy(), DRILL);
+                    plan.crowd = false;
                 }
                 plan.kind = Kind::Review;
                 plan.easier = EASIER;
@@ -477,10 +647,25 @@ fn overview(app: State<'_, App>) -> Reply<Overview> {
         .filter(|r| of_calls(r.kind))
         .map(RunRecord::summary)
         .collect();
+    // Copy in static or a pile-up isn't comparable with copy in silence.
+    let clean = |s: &&Summary| !s.real;
+    let goal = settings.goal.as_ref().map(|goal| {
+        let full: Vec<&Summary> = summaries.iter().filter(|s| s.counts).collect();
+        let fastest = |runs: &[&Summary]| {
+            let speeds = runs.iter().filter_map(|s| s.fastest_wpm);
+            speeds.max_by(f64::total_cmp)
+        };
+        let since = full.partition_point(|s| s.id < goal.set);
+        GoalView {
+            now_wpm: fastest(&full[full.len().saturating_sub(5)..]),
+            reached: fastest(&full[since..]).is_some_and(|wpm| wpm >= goal.wpm),
+        }
+    });
     Ok(Overview {
         best: insights::best_score(&summaries, list),
         fastest_wpm: summaries
             .iter()
+            .filter(clean)
             .filter_map(|s| s.fastest_wpm)
             .max_by(f64::total_cmp),
         last: summaries.last().cloned(),
@@ -488,6 +673,27 @@ fn overview(app: State<'_, App>) -> Reply<Overview> {
         still_missed: insights::still_missed(&own, DRILL).len(),
         runs: history.runs.iter().rev().map(RunRecord::summary).collect(),
         damaged: history.damaged,
+        race: insights::race(&own, list),
+        goal,
+    })
+}
+
+#[tauri::command(async)]
+fn course_view(app: State<'_, App>) -> Reply<CourseView> {
+    let settings = app.session().settings.clone();
+    let runs = app.my_runs(&settings)?;
+    let daily = runs.iter().rev().filter(|r| r.kind == Kind::Daily);
+    Ok(CourseView {
+        paths: course::syllabus(),
+        standings: course::standings(&runs),
+        next: course::next(&runs),
+        patterns: training::CHARACTERS
+            .chars()
+            .filter_map(|c| Some((c, keyer::pattern(c)?)))
+            .collect(),
+        pass: course::PASS,
+        today: daily::focus(&runs),
+        practised: daily.take(30).map(|r| r.id).collect(),
     })
 }
 
@@ -519,13 +725,28 @@ fn play_sample(app: State<'_, App>, text: String, wpm: f64, pitch: Option<f64>) 
     if session.active.is_some() {
         return Err("A run is in progress.".into());
     }
-    let sound = Sound {
-        text,
-        wpm,
-        letter_wpm: None,
-        pitch: pitch.unwrap_or(session.settings.pitch),
-    };
-    app.play(&mut session, &sound).map(|(seconds, _)| seconds)
+    let sound = Sound::one(text, wpm, None, pitch.unwrap_or(session.settings.pitch));
+    let played = app.play(&mut session, &sound, None, false);
+    played.map(|(seconds, _)| seconds)
+}
+
+/// Plays a made-up call, or several at once, with the chosen radio sound.
+#[tauri::command(async)]
+fn play_band(app: State<'_, App>) -> Reply<f64> {
+    let mut session = app.session();
+    if session.active.is_some() {
+        return Err("A run is in progress.".into());
+    }
+    let settings = session.settings.clone();
+    let mut rng = Rng::new(random_seed());
+    let texts = calls::generate(&mut rng, settings.band.callers, 0);
+    let mut sound = Sound::one(texts[0].clone(), settings.start_wpm, None, settings.pitch);
+    if texts.len() > 1 {
+        sound.stations = pile_up(&mut rng, &texts, settings.pitch);
+    }
+    let mut air = Air::new(settings.band, settings.pitch);
+    let played = app.play(&mut session, &sound, Some(&mut air), false);
+    played.map(|(seconds, _)| seconds)
 }
 
 #[tauri::command(async)]
@@ -544,16 +765,23 @@ fn start_run(app: State<'_, App>, request: Request) -> Reply<RunView> {
         vary_pitch: session.settings.vary_pitch,
         letter_wpm: plan.letter_wpm,
         time_limit: (plan.minutes > 0).then(|| f64::from(plan.minutes) * 60.0),
+        callers: match &plan.band {
+            Some(band) if plan.crowd => band.callers,
+            _ => 1,
+        },
         items: plan.items,
     };
     let run = Run::new(setup, random_seed()).ok_or("There is nothing to practise here.")?;
-    let view = RunView::new(&run, app.now(), None);
-    session.active = Some(Active {
+    let active = Active {
         run,
         id: unix_ms(),
         callsign: session.settings.callsign.clone(),
         list: plan.list,
-    });
+        lesson: plan.lesson,
+        air: plan.band.map(|band| Air::new(band, session.settings.pitch)),
+    };
+    let view = RunView::new(&active, app.now(), None);
+    session.active = Some(active);
     Ok(view)
 }
 
@@ -572,7 +800,7 @@ fn next_call(app: State<'_, App>) -> Reply<Option<RunView>> {
 
 fn view(app: &App, session: &Session, seconds: Option<f64>) -> Option<RunView> {
     let active = session.active.as_ref()?;
-    Some(RunView::new(&active.run, app.now(), seconds))
+    Some(RunView::new(active, app.now(), seconds))
 }
 
 /// Scores an answer. Returns nothing if the call has not finished sending, or
@@ -587,7 +815,7 @@ fn answer(app: State<'_, App>, typed: String) -> Reply<Option<Answered>> {
     let Some(call) = active.run.answer(&typed, now).map(CallView::from) else {
         return Ok(None);
     };
-    let run = RunView::new(&active.run, now, None);
+    let run = RunView::new(active, now, None);
     let finished = if run.phase == Phase::Finished {
         app.finish(&mut session)?
     } else {
@@ -836,6 +1064,8 @@ pub fn run() {
             outputs,
             save_settings,
             play_sample,
+            play_band,
+            course_view,
             start_run,
             next_call,
             answer,

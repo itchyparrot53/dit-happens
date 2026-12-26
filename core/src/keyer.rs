@@ -1,5 +1,6 @@
 //! Turns text into Morse sound samples.
 
+use crate::rng::Rng;
 use std::fmt;
 
 /// Why a piece of text could not be keyed.
@@ -82,6 +83,40 @@ fn code(c: char) -> Option<&'static str> {
     })
 }
 
+/// The Morse for one character, as dots and dashes.
+pub fn pattern(c: char) -> Option<&'static str> {
+    code(c)
+}
+
+/// A person's hand on the key. Lengths wander, and each person has habits, but
+/// a dot never comes near a dash.
+pub struct Fist {
+    rng: Rng,
+    /// The furthest a length may wander, as a share of itself.
+    wander: f64,
+    /// How much longer than usual this person makes dashes.
+    drag: f64,
+}
+
+impl Fist {
+    /// `amount` runs from 0, a machine, to 1, very uneven.
+    pub fn new(seed: u64, amount: f64) -> Self {
+        let mut rng = Rng::new(seed);
+        let amount = amount.clamp(0.0, 1.0);
+        Self {
+            drag: 1.0 + 0.25 * amount * rng.unit(),
+            wander: 0.28 * amount,
+            rng,
+        }
+    }
+
+    fn vary(&mut self, dots: f64) -> f64 {
+        // Two draws together make small slips commoner than large ones.
+        let slip = self.rng.unit() + self.rng.unit() - 1.0;
+        dots * (1.0 + self.wander * slip)
+    }
+}
+
 /// How fast to send. An ordinary speed converts from a number of WPM.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Speed {
@@ -115,24 +150,30 @@ impl Speed {
 }
 
 /// Start and end of every tone in `text`, in dots.
-fn tones(text: &str, stretch: f64) -> Result<Vec<(f64, f64)>, KeyerError> {
+fn tones(
+    text: &str,
+    stretch: f64,
+    mut fist: Option<&mut Fist>,
+) -> Result<Vec<(f64, f64)>, KeyerError> {
+    let drag = fist.as_ref().map_or(1.0, |f| f.drag);
+    let mut sent = |dots: f64| fist.as_mut().map_or(dots, |f| f.vary(dots));
     let mut out: Vec<(f64, f64)> = Vec::new();
     // Silence owed before the next tone.
     let mut gap = 0.0;
     for c in text.chars() {
         if c == ' ' {
             if !out.is_empty() {
-                gap = WORD_GAP * stretch;
+                gap = sent(WORD_GAP * stretch);
             }
             continue;
         }
         for element in code(c).ok_or(KeyerError::UnknownCharacter(c))?.chars() {
             let start = out.last().map_or(0.0, |last| last.1) + gap;
-            let length = if element == '-' { DASH } else { 1.0 };
+            let length = sent(if element == '-' { DASH * drag } else { 1.0 });
             out.push((start, start + length));
-            gap = ELEMENT_GAP;
+            gap = sent(ELEMENT_GAP);
         }
-        gap = LETTER_GAP * stretch;
+        gap = sent(LETTER_GAP * stretch);
     }
     Ok(out)
 }
@@ -164,11 +205,21 @@ pub fn envelope(
     speed: impl Into<Speed>,
     sample_rate: u32,
 ) -> Result<Vec<f32>, KeyerError> {
+    envelope_by(text, speed, sample_rate, None)
+}
+
+/// The same, sent by hand if a [`Fist`] is given.
+pub fn envelope_by(
+    text: &str,
+    speed: impl Into<Speed>,
+    sample_rate: u32,
+    fist: Option<&mut Fist>,
+) -> Result<Vec<f32>, KeyerError> {
     let speed = speed.into();
     let dot = 1.2 / positive(speed.letters, "speed")?;
     let stretch = positive(speed.stretch, "speed")?;
     let rate = positive(f64::from(sample_rate), "sample rate")?;
-    let tones = tones(text, stretch)?;
+    let tones = tones(text, stretch, fist)?;
     let Some(&(_, end)) = tones.last() else {
         return Ok(Vec::new());
     };
@@ -345,6 +396,27 @@ mod tests {
             envelope("A", 25.0, 0),
             Err(KeyerError::InvalidSetting(_))
         ));
+    }
+
+    #[test]
+    fn a_hand_wanders_but_dots_and_dashes_stay_apart() {
+        for seed in 0..60 {
+            let mut fist = Fist::new(seed, 1.0);
+            let made = tones("5O0S HB9ABC", 1.0, Some(&mut fist)).unwrap();
+            let plain = tones("5O0S HB9ABC", 1.0, None).unwrap();
+            assert_eq!(made.len(), plain.len());
+            assert_ne!(made, plain);
+            for (m, p) in made.iter().zip(&plain) {
+                assert_eq!(m.1 - m.0 > 1.7, p.1 - p.0 > 1.7, "seed {seed}");
+            }
+            for (m, p) in made.windows(2).zip(plain.windows(2)) {
+                let (gap, usual) = (m[1].0 - m[0].1, p[1].0 - p[0].1);
+                assert_eq!(gap > 1.7, usual > 1.7, "seed {seed}: letters ran together");
+            }
+        }
+        let mut steady = Fist::new(1, 0.0);
+        let same = tones("HB9ABC", 1.0, Some(&mut steady)).unwrap();
+        assert_eq!(same, tones("HB9ABC", 1.0, None).unwrap());
     }
 
     #[test]

@@ -72,6 +72,11 @@ jobs:
         run: node desktop/test/e2e.mjs target/release/dithappens.exe "${{ runner.temp }}/regular" 9333 regular
         shell: bash
 
+      - name: Use the app as a learner would
+        if: runner.os == 'Windows'
+        run: node desktop/test/e2e.mjs target/release/dithappens.exe "${{ runner.temp }}/learner" 9333 course
+        shell: bash
+
       - name: Keep pictures of a failure
         if: failure() && runner.os == 'Windows'
         uses: actions/upload-artifact@v7
@@ -80,5 +85,6 @@ jobs:
           path: |
             ${{ runner.temp }}/new-user/pictures
             ${{ runner.temp }}/regular/pictures
+            ${{ runner.temp }}/learner/pictures
           if-no-files-found: ignore
           retention-days: 7

@@ -17,6 +17,8 @@ use std::time::{Duration, Instant};
 const STOP_FADE: usize = 256;
 /// Share of the way to a new volume moved on each sample.
 const VOLUME_GLIDE: f32 = 0.002;
+/// Share of the way the background moves towards on or off on each sample.
+const BED_GLIDE: f32 = 0.0004;
 /// An output that plays to nobody, so that tests can run without a sound card.
 pub const SILENT: &str = "silent";
 
@@ -116,9 +118,58 @@ pub enum Event {
     Failed(String),
 }
 
+/// Sound that repeats behind the calls, such as static.
+#[derive(Clone)]
+pub struct Bed {
+    pub samples: Arc<Vec<f32>>,
+    /// Carry on after the call ends, until told to stop.
+    pub hold: bool,
+}
+
 enum Command {
-    Play { id: u32, samples: Vec<f32> },
+    Play {
+        id: u32,
+        samples: Vec<f32>,
+        bed: Option<Bed>,
+    },
     Stop,
+}
+
+/// The background, fading in or out.
+struct Backing {
+    bed: Bed,
+    position: usize,
+    level: f32,
+    wanted: f32,
+}
+
+impl Backing {
+    fn next(&mut self) -> f32 {
+        self.level += (self.wanted - self.level) * BED_GLIDE;
+        let sample = self.bed.samples[self.position];
+        self.position = (self.position + 1) % self.bed.samples.len();
+        sample * self.level
+    }
+}
+
+/// Starts `bed`, carries on with it if it is the same one, or fades out the old.
+fn change_bed(backing: &mut Option<Backing>, bed: Option<Bed>) {
+    match (backing.as_mut(), bed.filter(|b| !b.samples.is_empty())) {
+        (Some(b), Some(bed)) if Arc::ptr_eq(&b.bed.samples, &bed.samples) => {
+            b.bed = bed;
+            b.wanted = 1.0;
+        }
+        (_, Some(bed)) => {
+            *backing = Some(Backing {
+                bed,
+                position: 0,
+                level: 0.0,
+                wanted: 1.0,
+            });
+        }
+        (Some(b), None) => b.wanted = 0.0,
+        (None, None) => {}
+    }
 }
 
 /// What the sound callback is playing now.
@@ -213,7 +264,12 @@ impl Player {
 
     /// Plays on the connected output, replacing anything playing.
     pub fn play(&self, id: u32, samples: Vec<f32>) -> Result<(), String> {
-        self.send(Command::Play { id, samples })
+        self.play_over(id, samples, None)
+    }
+
+    /// The same, over a background if one is given.
+    pub fn play_over(&self, id: u32, samples: Vec<f32>, bed: Option<Bed>) -> Result<(), String> {
+        self.send(Command::Play { id, samples, bed })
     }
 
     /// Fades out anything playing.
@@ -376,11 +432,13 @@ fn filler(
     channels: usize,
 ) -> impl FnMut(&mut [f32], Duration) + Send + 'static {
     let mut playing: Option<Playing> = None;
+    let mut backing: Option<Backing> = None;
     let mut level = 0.0;
     move |out, delay| {
         while let Ok(command) = commands.try_recv() {
             match command {
-                Command::Play { id, samples } => {
+                Command::Play { id, samples, bed } => {
+                    change_bed(&mut backing, bed);
                     playing = Some(Playing {
                         id,
                         samples,
@@ -392,21 +450,37 @@ fn filler(
                     if let Some(p) = playing.as_mut() {
                         p.fade_left.get_or_insert(STOP_FADE);
                     }
+                    change_bed(&mut backing, None);
                 }
             }
         }
         let wanted = f32::from_bits(gain.load(Ordering::Relaxed));
-        if playing.as_ref().is_none_or(|p| p.position == 0) {
+        if backing.is_none() && playing.as_ref().is_none_or(|p| p.position == 0) {
             level = wanted;
         }
         for (i, frame) in out.chunks_mut(channels).enumerate() {
             level += (wanted - level) * VOLUME_GLIDE;
-            let sample = next_sample(&mut playing, |id| {
+            let mut ended = false;
+            let mut sample = next_sample(&mut playing, |id| {
+                ended = true;
                 let offset = Duration::from_secs_f64(i as f64 / f64::from(rate));
                 let at = Instant::now() + delay + offset;
                 let _ = events.send(Event::Ended { id, at });
             });
+            if let Some(b) = backing.as_mut() {
+                if ended && !b.bed.hold {
+                    b.wanted = 0.0;
+                }
+                // The two together can go a little over the top.
+                sample = (sample + b.next()).clamp(-1.0, 1.0);
+            }
             frame.fill(sample * level);
+        }
+        if backing
+            .as_ref()
+            .is_some_and(|b| b.wanted == 0.0 && b.level < 0.001)
+        {
+            backing = None;
         }
     }
 }
@@ -486,6 +560,7 @@ mod tests {
             .send(Command::Play {
                 id: 3,
                 samples: made.clone(),
+                bed: None,
             })
             .unwrap();
         let mut heard = Vec::new();
@@ -514,6 +589,7 @@ mod tests {
             .send(Command::Play {
                 id: 4,
                 samples: steady,
+                bed: None,
             })
             .unwrap();
         let mut block = [0.0; 2 * 4_800];
@@ -526,6 +602,43 @@ mod tests {
             last = frame[0];
         }
         assert!(last > 0.99);
+    }
+
+    #[test]
+    fn a_background_carries_on_between_calls_and_stops_when_told() {
+        let (commands, command_rx) = mpsc::channel();
+        let (events, event_rx) = mpsc::channel();
+        let gain = Arc::new(AtomicU32::new(1f32.to_bits()));
+        let mut fill = filler(command_rx, events, gain, 48_000, 1);
+        let samples = Arc::new(vec![0.5; 1_000]);
+        let mut play = |id, hold, blocks: usize| {
+            let bed = Some(Bed {
+                samples: Arc::clone(&samples),
+                hold,
+            });
+            let samples = vec![0.0; 4_800];
+            commands.send(Command::Play { id, samples, bed }).unwrap();
+            let mut heard = vec![0.0; 4_800 * blocks];
+            heard
+                .chunks_mut(480)
+                .for_each(|block| fill(block, Duration::ZERO));
+            heard
+        };
+        let first = play(1, true, 8);
+        assert!(first[0] < 0.01, "it fades in");
+        assert!((first[first.len() - 1] - 0.5).abs() < 0.01);
+        assert!(matches!(
+            event_rx.try_recv(),
+            Ok(Event::Ended { id: 1, .. })
+        ));
+        // The next call joins it without a gap.
+        let second = play(2, true, 2);
+        assert!(second.iter().all(|s| (s - 0.5).abs() < 0.01));
+        // A sample takes the background away with it.
+        let third = play(3, false, 8);
+        assert_eq!(third[third.len() - 1], 0.0);
+        let mut steps = third.windows(2).map(|w| (w[1] - w[0]).abs());
+        assert!(steps.all(|s| s < 0.001), "no click");
     }
 
     #[test]

@@ -1,6 +1,8 @@
 //! Settings, history and the user's callsign list, kept as plain files.
 
+use dithappens_core::band::Band;
 use dithappens_core::calls::{self, CallList};
+use dithappens_core::course::LETTER_WPM;
 use dithappens_core::ladder::Unit;
 use dithappens_core::record::RunRecord;
 use dithappens_core::training::TrainingSpec;
@@ -15,6 +17,18 @@ use std::path::{Path, PathBuf};
 pub struct OutputChoice {
     pub id: String,
     pub name: String,
+}
+
+/// A speed to reach by a certain day.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Goal {
+    pub wpm: f64,
+    /// When it was set and when it is due, in milliseconds since 1970.
+    pub set: u64,
+    pub due: u64,
+    /// Fastest clean copy when it was set, if there was one.
+    #[serde(default)]
+    pub from_wpm: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -43,6 +57,13 @@ pub struct Settings {
     pub use_list: bool,
     pub list_name: Option<String>,
     pub training: TrainingSpec,
+    /// Real radio sound.
+    pub band: Band,
+    /// Show the best run on the dial, to race against.
+    pub race: bool,
+    /// How fast the course sends letters.
+    pub course_wpm: f64,
+    pub goal: Option<Goal>,
 }
 
 impl Default for Settings {
@@ -64,6 +85,10 @@ impl Default for Settings {
             use_list: false,
             list_name: None,
             training: TrainingSpec::default(),
+            band: Band::default(),
+            race: true,
+            course_wpm: LETTER_WPM,
+            goal: None,
         }
     }
 }
@@ -90,6 +115,14 @@ impl Settings {
         self.volume = self.volume.min(100);
         self.use_list &= self.list_name.is_some();
         self.training = self.training.tidy();
+        self.band = self.band.tidy();
+        if !self.course_wpm.is_finite() {
+            self.course_wpm = LETTER_WPM;
+        }
+        self.course_wpm = self.course_wpm.clamp(12.0, 30.0);
+        self.goal = self
+            .goal
+            .filter(|g| g.wpm.is_finite() && (8.0..=517.0).contains(&g.wpm) && g.due > g.set);
         self
     }
 }
@@ -292,6 +325,8 @@ mod tests {
             kind: Kind::Standard,
             unit: Unit::Wpm,
             list: None,
+            lesson: None,
+            real: false,
             complete: true,
             calls: Vec::new(),
         }
@@ -349,6 +384,12 @@ mod tests {
         fs::write(&file, "{\"volume\":200,\"pitch\":5,\"added_later\":1}").unwrap();
         let read = store.settings();
         assert_eq!((read.volume, read.pitch), (100, 400.0));
+        assert!(!read.band.on, "real radio sound starts switched off");
+
+        let silly = "{\"course_wpm\":900,\"goal\":{\"wpm\":30,\"set\":9,\"due\":1}}";
+        fs::write(&file, silly).unwrap();
+        let read = store.settings();
+        assert_eq!((read.course_wpm, read.goal), (30.0, None));
     }
 
     #[test]

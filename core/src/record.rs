@@ -1,5 +1,6 @@
 //! What is kept about a finished run.
 
+use crate::compare::align;
 use crate::ladder::Unit;
 use crate::run::Kind;
 use serde::{Deserialize, Serialize};
@@ -31,6 +32,12 @@ pub struct RunRecord {
     /// Name of the user's callsign list, if one was used.
     #[serde(default)]
     pub list: Option<String>,
+    /// The lesson, for a run that is part of the course.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lesson: Option<String>,
+    /// Whether it had static, fading or other real radio sound.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub real: bool,
     /// False when stopped early.
     pub complete: bool,
     pub calls: Vec<CallRecord>,
@@ -43,6 +50,10 @@ pub struct Summary {
     pub callsign: String,
     pub kind: Kind,
     pub list: Option<String>,
+    pub lesson: Option<String>,
+    pub real: bool,
+    /// Share of characters copied, from 0 to 1.
+    pub accuracy: f64,
     pub complete: bool,
     /// Whether it can be a best score.
     pub counts: bool,
@@ -55,7 +66,32 @@ pub struct Summary {
     pub settled_wpm: f64,
 }
 
+/// Share of the characters sent that were copied, from 0 to 1. Extra characters
+/// count against it.
+pub fn accuracy(calls: &[CallRecord]) -> f64 {
+    let sent: usize = calls.iter().map(|c| c.sent.len()).sum();
+    let wrong: usize = calls
+        .iter()
+        .map(|c| {
+            let marks = align(&c.sent, &c.typed);
+            let wrong = marks.iter().filter(|m| m.sent != m.typed).count();
+            wrong.min(c.sent.len())
+        })
+        .sum();
+    if sent == 0 {
+        0.0
+    } else {
+        (sent - wrong) as f64 / sent as f64
+    }
+}
+
 impl RunRecord {
+    /// Whether it can be a best score. Conditions on a real band differ each
+    /// time, so scores made in them can't be compared.
+    pub fn counts(&self) -> bool {
+        self.complete && self.kind.counts() && !self.real
+    }
+
     pub fn summary(&self) -> Summary {
         let wpm = |c: &CallRecord| self.unit.to_wpm(c.speed);
         let mut speeds: Vec<f64> = self.calls.iter().map(wpm).collect();
@@ -65,8 +101,11 @@ impl RunRecord {
             callsign: self.callsign.clone(),
             kind: self.kind,
             list: self.list.clone(),
+            lesson: self.lesson.clone(),
+            real: self.real,
+            accuracy: accuracy(&self.calls),
             complete: self.complete,
-            counts: self.complete && self.kind.counts(),
+            counts: self.counts(),
             calls: self.calls.len(),
             correct: self.calls.iter().filter(|c| c.errors == 0).count(),
             score: self.calls.iter().map(|c| c.points).sum(),
@@ -84,7 +123,7 @@ impl RunRecord {
 /// Spreadsheet text with one row per call. Times are UTC, as in a logbook.
 pub fn to_csv<'a>(runs: impl IntoIterator<Item = &'a RunRecord>) -> String {
     let mut out = String::from(
-        "started_utc,operator,run_type,list,finished,call_number,sent,typed,errors,speed_wpm,pitch_hz,max_points,points,answer_ms,heard_twice\r\n",
+        "started_utc,operator,run_type,list,finished,call_number,sent,typed,errors,speed_wpm,pitch_hz,max_points,points,answer_ms,heard_twice,lesson,real_radio\r\n",
     );
     for run in runs {
         let kind = format!("{:?}", run.kind).to_lowercase();
@@ -106,6 +145,8 @@ pub fn to_csv<'a>(runs: impl IntoIterator<Item = &'a RunRecord>) -> String {
                 c.points.to_string(),
                 c.ms.to_string(),
                 c.replayed.to_string(),
+                cell(run.lesson.as_deref().unwrap_or_default()),
+                run.real.to_string(),
             ];
             out += &fields.join(",");
             out += "\r\n";
@@ -176,6 +217,8 @@ pub(crate) mod tests {
             kind,
             unit: Unit::Wpm,
             list: None,
+            lesson: None,
+            real: false,
             complete: true,
             calls,
         }
@@ -191,6 +234,32 @@ pub(crate) mod tests {
         assert_eq!(s.settled_wpm, 60.0);
         assert!(s.counts);
         assert!(!record(1, Kind::Quick, vec![]).summary().counts);
+        let mut real = record(1, Kind::Standard, vec![]);
+        real.real = true;
+        assert!(
+            !real.summary().counts,
+            "conditions differ, so it can't count"
+        );
+    }
+
+    #[test]
+    fn accuracy_is_by_character() {
+        assert_eq!(accuracy(&[]), 0.0);
+        let half = [call("KM", "KM", 20), call("KM", "", 20)];
+        assert_eq!(accuracy(&half), 0.5);
+        // One left out is one wrong, however many moved along.
+        assert_eq!(accuracy(&[call("KMRSUAPTLO", "KRSUAPTLO", 20)]), 0.9);
+        assert_eq!(accuracy(&[call("K", "MMMMMM", 20)]), 0.0);
+    }
+
+    #[test]
+    fn runs_saved_by_the_first_version_still_read() {
+        let old = r#"{"id":5,"kind":"standard","unit":"wpm","complete":true,"calls":[]}"#;
+        let run: RunRecord = serde_json::from_str(old).unwrap();
+        assert!(run.counts() && run.lesson.is_none());
+        // And a plain run is still written the way the first version reads it.
+        let text = serde_json::to_string(&run).unwrap();
+        assert!(!text.contains("lesson") && !text.contains("real"), "{text}");
     }
 
     #[test]

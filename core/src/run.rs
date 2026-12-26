@@ -2,6 +2,7 @@
 //!
 //! Times are seconds from any fixed moment and are always passed in.
 
+use crate::compare;
 use crate::ladder::{Ladder, Unit};
 use crate::record::CallRecord;
 use crate::rng::Rng;
@@ -10,6 +11,12 @@ use serde::{Deserialize, Serialize};
 
 /// How far the pitch may move from the chosen one, in Hz.
 const PITCH_SPREAD: usize = 200;
+/// Distance between stations calling at once, in Hz.
+const STATION_GAP: f64 = 110.0;
+/// The lowest pitch a station may have.
+const LOWEST: f64 = 250.0;
+/// How much later than the first another station may start, in seconds.
+const LATEST: f64 = 0.8;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -22,6 +29,10 @@ pub enum Kind {
     Training,
     /// Calls or characters missed before.
     Review,
+    /// One lesson of the course.
+    Lesson,
+    /// Five minutes made from what the user finds hard.
+    Daily,
 }
 
 impl Kind {
@@ -52,16 +63,78 @@ pub struct RunSetup {
     pub letter_wpm: Option<f64>,
     /// In seconds, not counting pauses.
     pub time_limit: Option<f64>,
+    /// How many stations call at once. Usually one.
+    pub callers: usize,
     pub items: Vec<String>,
+}
+
+/// One station sending.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Station {
+    pub text: String,
+    pub pitch: f64,
+    /// Loudness, from 0 to 1.
+    pub level: f64,
+    /// Seconds before it starts.
+    pub delay: f64,
 }
 
 /// Something to play.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Sound {
-    pub text: String,
+    pub stations: Vec<Station>,
     pub wpm: f64,
     pub letter_wpm: Option<f64>,
-    pub pitch: f64,
+}
+
+impl Sound {
+    /// A single station.
+    pub fn one(text: String, wpm: f64, letter_wpm: Option<f64>, pitch: f64) -> Self {
+        let station = Station {
+            text,
+            pitch,
+            level: 1.0,
+            delay: 0.0,
+        };
+        Self {
+            stations: vec![station],
+            wpm,
+            letter_wpm,
+        }
+    }
+}
+
+/// Gives each of `texts` its own pitch and loudness around `middle`.
+pub fn pile_up(rng: &mut Rng, texts: &[String], middle: f64) -> Vec<Station> {
+    let width = STATION_GAP * texts.len().saturating_sub(1) as f64;
+    let lowest = (middle - width / 2.0).max(LOWEST);
+    let mut places: Vec<f64> = (0..texts.len())
+        .map(|i| lowest + STATION_GAP * i as f64 + rng.within(-25.0, 25.0))
+        .collect();
+    rng.shuffle(&mut places);
+    let mut stations: Vec<Station> = texts
+        .iter()
+        .zip(places)
+        .map(|(text, pitch)| Station {
+            text: text.clone(),
+            pitch: pitch.round(),
+            level: rng.within(0.5, 1.0),
+            delay: 0.0,
+        })
+        .collect();
+    stagger(rng, &mut stations);
+    stations
+}
+
+/// Nobody starts at quite the same moment.
+fn stagger(rng: &mut Rng, stations: &mut [Station]) {
+    for s in stations.iter_mut() {
+        s.delay = rng.within(0.0, LATEST);
+    }
+    let first = stations.iter().map(|s| s.delay).fold(LATEST, f64::min);
+    for s in stations {
+        s.delay -= first;
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -111,7 +184,8 @@ pub struct Run {
     rng: Rng,
     state: State,
     step: usize,
-    pitch: f64,
+    /// Stations still calling. The first matches the current item.
+    pile: Vec<Station>,
     replayed: bool,
     results: Vec<CallRecord>,
     /// Running time before the last pause, and when it last restarted.
@@ -128,7 +202,7 @@ impl Run {
         let ladder = Ladder::new(setup.unit);
         Some(Self {
             step: setup.start_step.min(ladder.last_step()),
-            pitch: setup.pitch,
+            pile: Vec::new(),
             ladder,
             rng: Rng::new(seed),
             state: State::Between,
@@ -177,7 +251,17 @@ impl Run {
     pub fn replayed(&self) -> bool {
         self.replayed
     }
-    /// The text being sent or answered.
+    /// Share of characters copied so far, from 0 to 1.
+    pub fn accuracy(&self) -> f64 {
+        crate::record::accuracy(&self.results)
+    }
+    /// How many stations are calling.
+    pub fn stations(&self) -> usize {
+        self.pile.len()
+    }
+
+    /// The text being sent or answered. With several stations calling, the
+    /// first of them.
     pub fn current(&self) -> Option<&str> {
         self.setup.items.get(self.results.len()).map(String::as_str)
     }
@@ -190,10 +274,47 @@ impl Run {
 
     fn sound(&self) -> Sound {
         Sound {
-            text: self.current().unwrap_or_default().to_string(),
+            stations: self.pile.clone(),
             wpm: self.ladder.wpm(self.step),
             letter_wpm: self.setup.letter_wpm,
-            pitch: self.pitch,
+        }
+    }
+
+    /// Who calls next: those still waiting, or new stations.
+    fn gather(&mut self) {
+        if !self.pile.is_empty() {
+            return stagger(&mut self.rng, &mut self.pile);
+        }
+        let from = self.results.len();
+        let to = (from + self.setup.callers.max(1)).min(self.planned());
+        let texts = &self.setup.items[from..to];
+        if let [text] = texts {
+            let mut pitch = self.setup.pitch;
+            if self.setup.vary_pitch && from > 0 {
+                let shift = self.rng.between(0, 2 * PITCH_SPREAD) as f64 - PITCH_SPREAD as f64;
+                pitch += shift;
+            }
+            self.pile = Sound::one(text.clone(), 0.0, None, pitch).stations;
+        } else {
+            self.pile = pile_up(&mut self.rng, texts, self.setup.pitch);
+        }
+    }
+
+    /// Moves the station whose call is closest to `typed` to the front, so
+    /// that any of those calling can be answered.
+    fn pick_out(&mut self, typed: &str) {
+        let wrong = |s: &Station| {
+            let marks = compare::align(&s.text, typed);
+            marks.iter().filter(|m| m.sent != m.typed).count()
+        };
+        // Without an answer, the first counts as missed.
+        if typed.is_empty() {
+            return;
+        }
+        if let Some(i) = (0..self.pile.len()).min_by_key(|i| wrong(&self.pile[*i])) {
+            self.pile.swap(0, i);
+            let now = self.results.len();
+            self.setup.items.swap(now, now + i);
         }
     }
 
@@ -204,11 +325,7 @@ impl Run {
         }
         self.running_since.get_or_insert(now);
         self.replayed = false;
-        self.pitch = self.setup.pitch;
-        if self.setup.vary_pitch && !self.results.is_empty() {
-            let shift = self.rng.between(0, 2 * PITCH_SPREAD) as f64 - PITCH_SPREAD as f64;
-            self.pitch += shift;
-        }
+        self.gather();
         self.state = State::Sending;
         Some(self.sound())
     }
@@ -226,8 +343,16 @@ impl Run {
         let State::Answering { since } = self.state else {
             return None;
         };
-        let sent = self.current()?.to_string();
-        let typed = tidy_answer(typed, &sent);
+        let typed = tidy_answer(typed);
+        self.pick_out(&typed);
+        let Station {
+            text: sent, pitch, ..
+        } = self.pile.first()?.clone();
+        self.pile.remove(0);
+        let typed: String = typed
+            .chars()
+            .take(sent.len() + crate::calls::MAX_LEN)
+            .collect();
         let seconds = (now - since).max(0.0);
         let wpm = self.ladder.wpm(self.step);
         let errors = scoring::position_errors(&sent, &typed);
@@ -236,7 +361,7 @@ impl Run {
             points: scoring::gained_points(max_points, sent.len(), errors, seconds, self.replayed),
             max_points,
             speed: self.speed(),
-            pitch: self.pitch,
+            pitch,
             ms: (seconds * 1000.0).round() as u32,
             replayed: self.replayed,
             errors,
@@ -327,15 +452,18 @@ impl Run {
     }
 }
 
+/// Longer than any text the app sends.
+const LONGEST_ANSWER: usize = 40;
+
 /// Upper case without spaces. Some keyboards put "/" where others have "-", so
 /// a dash counts as a slash. No text the app sends contains a dash.
-fn tidy_answer(typed: &str, sent: &str) -> String {
+fn tidy_answer(typed: &str) -> String {
     typed
         .chars()
         .filter(|c| !c.is_whitespace())
         .flat_map(char::to_uppercase)
         .map(|c| if matches!(c, '-' | '\\') { '/' } else { c })
-        .take(sent.len() + crate::calls::MAX_LEN)
+        .take(LONGEST_ANSWER)
         .collect()
 }
 
@@ -353,6 +481,7 @@ mod tests {
             vary_pitch: true,
             letter_wpm: None,
             time_limit: None,
+            callers: 1,
             items: (0..n)
                 .map(|i| {
                     format!(
@@ -432,7 +561,7 @@ mod tests {
         let mut r = run(2);
         r.next(0.0);
         r.sound_ended(1.0);
-        assert_eq!(r.replay().unwrap().text, "G4AAA");
+        assert_eq!(r.replay().unwrap().stations[0].text, "G4AAA");
         r.sound_ended(20.0);
         assert!(r.replay().is_none(), "only one replay");
         let got = r.answer("G4AAA", 21.0).unwrap();
@@ -487,7 +616,7 @@ mod tests {
         assert!(r.pause(12.0));
         assert!(r.next(13.0).is_none());
         assert_eq!(r.resume(13.0), Some(Resumed::Next));
-        assert_eq!(r.next(13.0).unwrap().text, "G4AAB");
+        assert_eq!(r.next(13.0).unwrap().stations[0].text, "G4AAB");
     }
 
     #[test]
@@ -558,8 +687,9 @@ mod tests {
 
     #[test]
     fn answers_are_tidied() {
-        assert_eq!(tidy_answer(" g4abc-p ", "G4ABC/P"), "G4ABC/P");
-        assert_eq!(tidy_answer(&"x".repeat(5000), "G4ABC").len(), 19);
+        assert_eq!(tidy_answer(" g4abc-p "), "G4ABC/P");
+        let long = "x".repeat(5000);
+        assert_eq!(one(&mut run(1), &long, 1.0).typed.len(), 19);
         assert!(one(&mut run(1), "g4aaa", 1.0).errors == 0);
     }
 
@@ -573,6 +703,71 @@ mod tests {
         assert!(r.answer("G4AAB", 22.0).is_none());
         assert_eq!((r.phase(), r.results().len()), (Phase::Finished, 1));
         assert!(Run::new(setup(Kind::Quick, 0), 1).is_none());
+    }
+
+    fn pile(n: usize, callers: usize) -> Run {
+        let mut s = setup(Kind::Standard, n);
+        s.items = ["G4ABC", "DL5XYZ", "K1TT", "JA1QRM", "VK3FF"][..n]
+            .iter()
+            .map(|c| c.to_string())
+            .collect();
+        s.callers = callers;
+        Run::new(s, 7).unwrap()
+    }
+
+    #[test]
+    fn any_station_in_a_pile_up_can_be_answered() {
+        let mut r = pile(5, 3);
+        let texts = |s: &Sound| -> Vec<String> {
+            let mut all: Vec<String> = s.stations.iter().map(|s| s.text.clone()).collect();
+            all.sort();
+            all
+        };
+        let first = r.next(0.0).unwrap();
+        assert_eq!(texts(&first), ["DL5XYZ", "G4ABC", "K1TT"]);
+        r.sound_ended(1.0);
+        // The last of the three, with one letter wrong.
+        let got = r.answer("k1tm", 2.0).unwrap();
+        assert_eq!((got.sent.as_str(), got.errors), ("K1TT", 1));
+        // The two still waiting call again, each at the pitch it had.
+        let second = r.next(3.0).unwrap();
+        assert_eq!(texts(&second), ["DL5XYZ", "G4ABC"]);
+        for s in &second.stations {
+            assert!(first
+                .stations
+                .iter()
+                .any(|f| (f.pitch, &f.text) == (s.pitch, &s.text)));
+        }
+        r.sound_ended(4.0);
+        assert_eq!(r.answer("DL5XYZ", 5.0).unwrap().errors, 0);
+        assert_eq!(one(&mut r, "", 1.0).sent, "G4ABC");
+        // Then the next ones arrive, as many as are left.
+        assert_eq!(texts(&r.next(9.0).unwrap()), ["JA1QRM", "VK3FF"]);
+        r.sound_ended(10.0);
+        r.answer("VK3FF", 11.0).unwrap();
+        assert_eq!(one(&mut r, "JA1QRM", 1.0).errors, 0);
+        assert_eq!(r.phase(), Phase::Finished);
+        let mut sent: Vec<_> = r.results().iter().map(|c| c.sent.clone()).collect();
+        sent.sort();
+        assert_eq!(sent, ["DL5XYZ", "G4ABC", "JA1QRM", "K1TT", "VK3FF"]);
+    }
+
+    #[test]
+    fn a_pile_up_sounds_the_same_when_heard_again() {
+        let mut r = pile(5, 5);
+        let first = r.next(0.0).unwrap();
+        r.sound_ended(1.0);
+        assert_eq!(r.replay(), Some(first.clone()));
+        r.interrupt(2.0);
+        assert_eq!(r.resume(3.0), Some(Resumed::Play(first.clone())));
+        let mut pitches: Vec<f64> = first.stations.iter().map(|s| s.pitch).collect();
+        pitches.sort_by(f64::total_cmp);
+        assert!(
+            pitches.windows(2).all(|w| w[1] - w[0] >= 55.0),
+            "{pitches:?}"
+        );
+        assert!(first.stations.iter().any(|s| s.delay == 0.0));
+        assert!(first.stations.iter().all(|s| s.delay <= LATEST));
     }
 
     #[test]

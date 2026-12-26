@@ -21,6 +21,8 @@ let run = null, lastRequest = null, waitingForEnter = false, busy = false;
 let endedEarly = false;
 let nextTimer = 0, soundTimer = 0, clockTimer = 0, clockEnds = 0;
 let shown = null, showAllCalls = false;
+// The syllabus and how far the user has come, and the lesson being looked at.
+let course = null, lessonId = '';
 
 // ---------------------------------------------------------------- speeds
 
@@ -40,7 +42,7 @@ function fillSpeeds(select, wpm) {
 
 const DIAL_STEP = 34;
 
-function drawDial(el) {
+function drawDial(el, racing = false) {
   const wide = settings.unit === 'cpm' ? 4 : 3;
   let s = '';
   ladder().forEach((v, i) => {
@@ -48,7 +50,8 @@ function drawDial(el) {
     s += `<line x1="${x}" x2="${x}" y1="0" y2="${labelled ? 30 : 18}" stroke="currentColor" stroke-width="2"/>`;
     if (labelled) s += `<text x="${x}" y="56" text-anchor="middle" font-size="21" font-weight="600" fill="currentColor">${v}</text>`;
   });
-  if (info && info.fastest_wpm) {
+  if (racing) s += '<g class="rival"><path d="M-8 88h16l-8-14z" fill="currentColor"/><text x="14" y="86" font-size="14" fill="currentColor">your best run</text></g>';
+  else if (info && info.fastest_wpm) {
     const x = nearest(info.fastest_wpm) * DIAL_STEP;
     s += `<path d="M${x - 8} 88h16l-8-14z" fill="currentColor"/><text x="${x + 14}" y="86" font-size="14" fill="currentColor">your best</text>`;
   }
@@ -63,7 +66,7 @@ function tune(el, step) {
 
 // ---------------------------------------------------------------- moving about
 
-const VIEWS = ['welcome', 'home', 'training', 'run', 'paused', 'results', 'progress', 'settings', 'help'];
+const VIEWS = ['welcome', 'home', 'course', 'lesson', 'training', 'run', 'paused', 'results', 'progress', 'settings', 'help'];
 
 function show(name) {
   view = name;
@@ -71,13 +74,14 @@ function show(name) {
   document.body.dataset.view = name;
   $('top').hidden = ['run', 'paused', 'welcome'].includes(name);
   document.querySelectorAll('nav button').forEach(b =>
-    b.dataset.go === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+    b.dataset.go === (name === 'lesson' ? 'course' : name) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   if (name !== 'run') $(name).querySelector('h1').focus({ preventScroll: true });
   scrollTo(0, 0);
 }
 async function go(name) {
   notice();
   if (name === 'home') await openHome();
+  if (name === 'course') await openCourse();
   if (name === 'training') openTraining();
   if (name === 'progress') await openProgress();
   if (name === 'settings') await openSettings();
@@ -153,7 +157,7 @@ async function setupCallsign(typed) {
 /** The speed picked in setup, or null to leave it as it is. */
 function setupSpeed() {
   const value = document.querySelector('[name=sp]:checked').value;
-  return value === 'keep' ? null : +value;
+  return value === 'keep' ? null : value === 'new' ? 12 : +value;
 }
 /** Plays a test, putting any problem next to the button that was pressed. */
 async function setupTest(wpm) {
@@ -168,7 +172,7 @@ async function loadOverview() {
   try {
     info = await invoke('overview');
   } catch (e) {
-    info = { runs: [], best: null, fastest_wpm: null, last: null, mix_ups: [], still_missed: 0, damaged: 0 };
+    info = { runs: [], best: null, fastest_wpm: null, last: null, mix_ups: [], still_missed: 0, damaged: 0, race: null, goal: null };
     notice(`Your history couldn't be read. ${e}`);
   }
 }
@@ -178,6 +182,9 @@ async function openHome() {
   drawDial($('dialHome'));
   const { best, fastest_wpm, last, still_missed } = info;
   $('how').hidden = !!last;
+  $('homeCourse').hidden = !!info.runs.length;
+  $('homeBand').hidden = !settings.band.on;
+  $('homeCounts').textContent = settings.band.on ? "With real radio sound, so it won't count" : 'Counts towards your best score';
   $('homeFacts').innerHTML = best === null && !last
     ? '<span class="muted">Your best score and fastest copy will show here after your first run.</span>'
     : fact('Your best score', best === null ? 'None yet' : num(best)) +
@@ -247,6 +254,9 @@ async function useOutput(select, warning) {
 
 // ---------------------------------------------------------------- a run
 
+/** The best run, while racing against it. */
+let racing = null;
+
 async function begin(request) {
   if (busy) return;
   busy = true;
@@ -263,7 +273,14 @@ async function begin(request) {
   lastRequest = request;
   waitingForEnter = false;
   await loadOverview();
-  drawDial($('dialRun'));
+  const lesson = run.kind === 'lesson';
+  racing = run.counts && settings.race ? info.race : null;
+  drawDial($('dialRun'), !!racing);
+  $('nWord').hidden = lesson;
+  $('totWord').textContent = lesson ? 'Right' : 'Score';
+  $('againWord').textContent = lesson ? 'Hear again' : 'Hear again, half points';
+  $('raceBy').textContent = '';
+  $('raceBy').hidden = !racing;
   document.body.classList.toggle('hideProgress', settings.hide_progress);
   $('last').innerHTML = '<p class="muted">After each answer, you will see what was sent.</p>';
   $('entry').value = '';
@@ -279,9 +296,21 @@ function setRun(state) {
   $('of').textContent = run.of;
   $('ofPart').hidden = run.time_left !== null;
   $('spd').textContent = `${run.speed} ${unitName()}`;
-  $('tot').textContent = num(run.score);
+  $('tot').textContent = run.kind !== 'lesson' ? num(run.score) : run.accuracy === null ? '–' : percent(run.accuracy);
+  showRace();
   $('again').disabled = run.replayed || run.phase !== 'answering';
   tune($('dialRun'), run.step);
+}
+/** Moves the best run's marker to the same call, and says who is ahead. */
+function showRace() {
+  if (!racing) return;
+  const answered = run.phase === 'finished' ? run.of : run.number - 1;
+  const rival = $('dialRun').querySelector('.rival'), wpm = racing.wpm[run.number - 1];
+  rival.classList.toggle('gone', wpm === undefined);
+  if (wpm !== undefined) rival.style.transform = `translateX(${nearest(wpm) * DIAL_STEP}px)`;
+  if (!answered || racing.score[answered - 1] === undefined) return;
+  const ahead = run.score - racing.score[answered - 1];
+  $('raceBy').textContent = ahead === 0 ? 'Level with your best run' : `${plural(Math.abs(ahead), 'point')} ${ahead > 0 ? 'ahead of' : 'behind'} your best run`;
 }
 async function nextCall() {
   clearTimeout(nextTimer);
@@ -300,7 +329,8 @@ async function listen(command) {
   setRun(state);
   if (state.phase === 'sending' && endedEarly) soundEnded();
   else if (state.phase === 'sending') {
-    hint(state.number === 1 ? 'Listen, and type what you hear' : 'Listen');
+    hint(state.stations > 1 ? `${state.stations} stations are calling. Type any one of them`
+      : state.number === 1 ? 'Listen, and type what you hear' : 'Listen');
     // If the sound never ends, something is wrong with the output.
     clearTimeout(soundTimer);
     soundTimer = setTimeout(() => soundFailed('The sound output stopped responding.'), state.sound_seconds * 1000 + 4000);
@@ -336,7 +366,9 @@ async function answer() {
     if (!got) return;
     $('entry').value = '';
     setRun(got.run);
-    const verdict = describe(got.call) + (got.run.step > before ? ' Speeding up.' : got.run.step < before ? ' Slowing down.' : '');
+    const said = describe(got.call);
+    // Points mean nothing in a lesson.
+    const verdict = (got.run.kind === 'lesson' ? said.replace(/ [\d,.\s]+ points?\.$/, '') : said) + (got.run.step > before ? ' Speeding up.' : got.run.step < before ? ' Slowing down.' : '');
     $('last').innerHTML = `<p class="verdict ${got.call.errors ? 'bad' : 'good'}">${esc(verdict)}</p>${comparison(got.call.marks)}`;
     if (got.finished) return finish(got.finished);
     if (settings.speech === 'off') {
@@ -405,6 +437,7 @@ async function pause() {
   run = state;
   showPaused('Paused', was === 'between' ? 'The next call is ready when you are.'
     : heardTwice && was === 'answering' ? "You've heard this call twice, so you'll go straight back to your answer."
+    : run.kind === 'lesson' ? 'The same one will be sent again.'
     : 'The same call will be sent again, for half points, just like Hear again.');
 }
 async function soundFailed(why) {
@@ -453,8 +486,9 @@ async function stopRun(save) {
   leaveRun();
   const finished = await invoke('stop_run', { save });
   run = null;
-  if (finished) finish(finished);
-  else go(lastRequest && lastRequest.kind === 'training' ? 'training' : 'home');
+  if (finished) await finish(finished);
+  else if (lastRequest && lastRequest.kind === 'lesson') openLesson(lastRequest.id);
+  else go({ training: 'training', today: 'course' }[lastRequest && lastRequest.kind] || 'home');
 }
 
 function setClock() {
@@ -474,9 +508,10 @@ function setClock() {
   tick();
 }
 
-function finish(finished) {
+async function finish(finished) {
   leaveRun();
   run = null;
+  if (finished.run.summary.lesson) await loadCourse();
   showResults(finished.run, finished);
   const last = finished.run.calls[finished.run.calls.length - 1];
   if (settings.end_signal && settings.speech === 'off' && finished.run.summary.complete) {
@@ -487,7 +522,10 @@ function finish(finished) {
 
 // ---------------------------------------------------------------- results
 
-const KINDS = { standard: '50 calls', quick: 'Quick 10', hst: 'HST rules', training: 'Training', review: 'Practising misses' };
+const KINDS = { standard: '50 calls', quick: 'Quick 10', hst: 'HST rules', training: 'Training', review: 'Practising misses', lesson: 'Lesson', daily: "Today's practice" };
+const percent = share => `${Math.floor(share * 100 + 1e-9)}%`;
+/** What a run was, in a few words. */
+const kindText = s => (s.lesson && titles[s.lesson] ? `Lesson: ${titles[s.lesson]}` : KINDS[s.kind]) + (s.real && !s.lesson ? ', real radio sound' : '');
 const wpmOf = (detail, call) => detail.unit === 'cpm' ? call.speed / 5 : call.speed;
 const dateText = id => new Date(id).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
@@ -496,30 +534,47 @@ function showResults(detail, finished) {
   shown = detail;
   const { summary, calls } = detail;
   const missed = calls.filter(c => c.errors), saved = !(finished && finished.save_error);
-  $('rhead').textContent = `${KINDS[summary.kind]}, ${dateText(summary.id)}${summary.complete ? '' : ', stopped early'}`;
-  $('rscore').innerHTML = `${num(summary.score)} <small>${summary.score === 1 ? 'point' : 'points'}</small>`;
-  $('rline').textContent = verdictFor(summary, finished);
+  const lesson = !!summary.lesson;
+  $('rhead').textContent = `${kindText(summary)}, ${dateText(summary.id)}${summary.complete ? '' : ', stopped early'}`;
+  $('rscore').innerHTML = lesson ? `${percent(summary.accuracy)} <small>right</small>` : `${num(summary.score)} <small>${summary.score === 1 ? 'point' : 'points'}</small>`;
+  $('rline').textContent = lesson ? lessonVerdict(detail) : verdictFor(summary, finished);
+  const onward = finished && detail.passed && course && course.next;
+  $('nextLesson').hidden = !onward;
+  if (onward) {
+    $('nextLesson').textContent = `Next: ${titles[course.next]}`;
+    $('nextLesson').onclick = () => openLesson(course.next);
+  }
+  $('traceBlock').hidden = lesson;
   $('unsaved').hidden = saved;
   if (!saved) $('unsavedText').textContent = `This run isn't saved yet. ${finished.save_error}`;
   $('fix').hidden = !missed.length || !saved;
-  $('fix').textContent = missed.length === 1 ? 'Practise the call you missed' : `Practise the ${missed.length} you missed`;
+  $('fix').textContent = missed.length === 1 ? `Practise the ${lesson ? 'one' : 'call'} you missed` : `Practise the ${missed.length} you missed`;
   $('fix').onclick = () => begin({ kind: 'missed', run: summary.id });
   $('goAgain').hidden = !finished;
-  $('fix').classList.toggle('main', !$('fix').hidden);
-  $('goAgain').classList.toggle('main', $('fix').hidden);
+  // The most useful button stands out: on to the next lesson, or the misses.
+  $('fix').classList.toggle('main', !onward && !lesson && !$('fix').hidden);
+  $('goAgain').classList.toggle('main', !onward && (lesson || $('fix').hidden));
   $('delete').hidden = !saved;
   const speeds = calls.map(c => wpmOf(detail, c)), times = calls.map(c => c.ms).sort((a, b) => a - b);
   $('rfacts').innerHTML = fact('Correct', `${summary.correct} of ${summary.calls}`) +
+    (lesson ? fact('Each letter at', speedText(Math.max(...speeds))) :
     fact('Fastest clean copy', summary.fastest_wpm ? speedText(summary.fastest_wpm) : 'None') +
-    fact('Slowest to fastest', `${speedText(Math.min(...speeds)).split(' ')[0]} to ${speedText(Math.max(...speeds))}`) +
+    fact('Slowest to fastest', `${speedText(Math.min(...speeds)).split(' ')[0]} to ${speedText(Math.max(...speeds))}`)) +
     fact('Usual time to answer', `${(times[times.length >> 1] / 1000).toFixed(1)} s`);
   $('trace').innerHTML = trace(detail);
   showAllCalls = !missed.length;
   drawCalls();
   show('results');
 }
+function lessonVerdict({ summary, passed }) {
+  if (!summary.complete) return 'Stopped early. Finish a lesson to pass it.';
+  if (passed) return course && !course.next ? "Passed, and that's every lesson in the course." : 'Passed.';
+  return `Not quite. You need ${percent(course ? course.pass : 0.9)} to pass, and it's fine to go over it again.`;
+}
 function verdictFor(s, finished) {
+  if (s.kind === 'daily') return s.complete ? "That's today's practice done." : 'Every bit helps. Come back for the rest any time.';
   if (s.kind === 'training' || s.kind === 'review') return "Practice like this doesn't count towards your best score.";
+  if (s.real) return "Runs with real radio sound don't count towards your best score.";
   if (!s.complete) return "Runs stopped early don't count towards your best score.";
   if (s.kind === 'quick') return "Short runs are for practice and don't count towards your best score.";
   if (!finished) return `You settled at about ${speedText(s.settled_wpm)}.`;
@@ -533,7 +588,8 @@ function verdictFor(s, finished) {
 function drawCalls() {
   const rows = shown.calls.filter(c => showAllCalls || c.errors);
   const missed = shown.calls.some(c => c.errors);
-  $('callsTitle').textContent = !missed ? 'Every call was solid copy' : showAllCalls ? 'All calls' : 'Calls you missed';
+  $('callsTitle').textContent = shown.summary.lesson ? (!missed ? 'Every one was solid copy' : showAllCalls ? 'Everything sent' : 'What you missed')
+    : !missed ? 'Every call was solid copy' : showAllCalls ? 'All calls' : 'Calls you missed';
   $('allCalls').hidden = !missed;
   $('allCalls').textContent = showAllCalls ? 'Show only misses' : 'Show all calls';
   $('calls').innerHTML = `<table class="list"><thead><tr><th>Sent</th><th>You typed</th><th>What happened</th><th>Speed</th><th>Points</th><th>Time</th><th><span class="sr">Hear it</span></th></tr></thead><tbody>${
@@ -607,6 +663,7 @@ let operator = null, allRuns = false;
 
 async function openProgress() {
   await loadOverview();
+  if (!course) await loadCourse();
   const names = [...new Set(info.runs.map(r => r.callsign))].sort();
   if (operator === null || !names.includes(operator)) operator = names.length > 1 && names.includes(settings.callsign) ? settings.callsign : '*';
   $('whoRow').hidden = names.length < 2;
@@ -633,7 +690,7 @@ function drawProgress() {
     : '<div class="card muted">Finish two 50-call runs and your speed over time will show here.</div>';
   const rows = allRuns ? runs : runs.slice(0, 20);
   $('runs').innerHTML = runs.length ? `<table class="list"><thead><tr><th>Date</th><th>Type</th><th>Score</th><th>Correct</th><th>Fastest clean</th><th><span class="sr">Open</span></th></tr></thead><tbody>${
-    rows.map(r => `<tr><td>${dateText(r.id)}</td><td>${KINDS[r.kind]}${r.complete ? '' : ', stopped early'}</td><td>${num(r.score)}</td><td>${r.correct} of ${r.calls}</td><td>${r.fastest_wpm ? speedText(r.fastest_wpm) : 'None'}</td>
+    rows.map(r => `<tr><td>${dateText(r.id)}</td><td>${esc(kindText(r))}${r.complete ? '' : ', stopped early'}</td><td>${r.lesson ? percent(r.accuracy) : num(r.score)}</td><td>${r.correct} of ${r.calls}</td><td>${r.fastest_wpm ? speedText(r.fastest_wpm) : 'None'}</td>
       <td><button class="btn small" data-open="${r.id}" aria-label="Open run from ${dateText(r.id)}">Open</button></td></tr>`).join('')}</tbody></table>`
     : '<p class="muted">Your runs will be listed here.</p>';
   $('moreRuns').hidden = rows.length === runs.length;
@@ -649,18 +706,21 @@ function headline(scored) {
 }
 function trend(runs) {
   const W = chartWidth(), H = 220, d = runs.map(r => Math.round(r.fastest_wpm * (settings.unit === 'cpm' ? 5 : 1)));
-  const low = Math.min(...d), high = Math.max(...d), span = Math.max(1, high - low);
+  const goal = settings.goal && Math.round(settings.goal.wpm * (settings.unit === 'cpm' ? 5 : 1));
+  const low = Math.min(...d), high = Math.max(...d), span = Math.max(1, Math.max(high, goal || 0) - low);
   const x = i => 60 + i * (W - 100) / (d.length - 1), y = v => H - 45 - (v - low) * (H - 85) / span;
   const day = r => new Date(r.id).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
   const line = v => `<line x1="60" x2="${W - 40}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="14" y="${y(v) + 4}">${v}</text>`;
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Fastest clean copy in your last ${d.length} full runs: first ${d[0]}, latest ${d[d.length - 1]}, best ${high} ${unitName()}">
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Fastest clean copy in your last ${d.length} full runs: first ${d[0]}, latest ${d[d.length - 1]}, best ${high} ${unitName()}${goal ? `, goal ${goal}` : ''}">
     ${line(high)}${high === low ? '' : line(low)}
+    ${goal && goal >= low ? `<line class="goal" x1="60" x2="${W - 40}" y1="${y(goal)}" y2="${y(goal)}"/><text class="goal" x="64" y="${y(goal) - 8}">Goal: ${speedText(settings.goal.wpm)} by ${dayText(settings.goal.due)}</text>` : ''}
     <polyline fill="none" stroke="var(--good)" stroke-width="3" points="${d.map((v, i) => `${x(i)},${y(v)}`).join(' ')}"/>
     ${d.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="4.5" fill="var(--good)"/>`).join('')}
     <text x="60" y="${H - 12}">${day(runs[0])}</text><text x="${W - 40}" y="${H - 12}" text-anchor="end">${day(runs[runs.length - 1])}</text></svg>`;
 }
 async function openRun(id) {
   try {
+    if (!course) await loadCourse();
     showResults(await invoke('run_detail', { id }));
   } catch (e) {
     notice(e);
@@ -673,6 +733,122 @@ async function exportCsv() {
     notice(`The export didn't work. ${e}`);
   }
 }
+
+// ---------------------------------------------------------------- course
+
+const DAY = 86_400_000;
+const GOALS = [10, 12, 15, 18, 20, 22, 25, 28, 30, 32, 35, 40, 45, 50, 60, 70, 80, 100];
+const dayText = ms => new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: new Date(ms).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+/** Lesson names, by id. */
+let titles = {};
+
+async function loadCourse() {
+  try {
+    course = await invoke('course_view');
+    titles = Object.fromEntries(course.paths.flatMap(p => p.lessons).map(l => [l.id, l.title]));
+  } catch (e) {
+    course = null;
+    notice(`The course couldn't be opened. ${e}`);
+  }
+}
+async function openCourse() {
+  await loadOverview();
+  await loadCourse();
+  if (!course) return;
+  const { next, today, practised } = course, tried = Object.keys(course.standings).length > 0;
+  const lesson = next && lessons().find(l => l.id === next);
+  $('nextHead').textContent = !next ? 'Every lesson passed' : `${tried ? 'Next lesson' : 'First lesson'}: ${lesson.title}`;
+  $('nextAbout').textContent = !next ? 'Well done. Go back to any lesson to keep it fresh.' : lesson.about;
+  $('nextGo').hidden = !next;
+  $('nextGo').textContent = tried ? 'Carry on' : 'Start here';
+  $('todayAbout').textContent = todayText(today);
+  const days = new Set(practised.map(id => new Date(id).toDateString()));
+  const week = Array.from({ length: 7 }, (_, i) => new Date(Date.now() - i * DAY).toDateString()).filter(d => days.has(d)).length;
+  const done = days.has(new Date().toDateString());
+  $('todayDone').textContent = done ? `Done today. ${plural(week, 'day')} in the last seven.` : week ? `${plural(week, 'day')} in the last seven.` : '';
+  $('todayGo').textContent = done ? 'Do five more minutes' : 'Start five minutes';
+  $('cSpeed').replaceChildren(...[12, 15, 18, 20, 22, 25, 30].map(v => new Option(speedText(v), v)));
+  $('cSpeed').value = settings.course_wpm;
+  if (!$('cSpeed').value) $('cSpeed').prepend(new Option(speedText(settings.course_wpm), settings.course_wpm, true, true));
+  drawGoal();
+  $('paths').innerHTML = course.paths.map((p, i) => {
+    const passed = p.lessons.filter(l => (course.standings[l.id] || {}).passed).length;
+    return `<section class="path" aria-labelledby="path${i}"><div class="titleRow"><h3 id="path${i}">${i + 1}. ${esc(p.title)}</h3><span class="muted">${passed} of ${p.lessons.length} passed</span></div>
+      <p class="muted">${esc(p.about)}</p><ol class="lessons">${p.lessons.map(l => {
+        const s = course.standings[l.id], state = s && s.passed ? 'passed' : s ? 'tried' : l.id === next ? 'next' : '';
+        const words = s && s.passed ? `Passed, ${percent(s.best)}` : s ? `Best ${percent(s.best)}` : l.id === next ? 'Up next' : 'Not tried';
+        return `<li><button class="tile ${state}" data-lesson="${esc(l.id)}"><b>${esc(l.title)}</b><span>${words}</span></button></li>`;
+      }).join('')}</ol></section>`;
+  }).join('');
+}
+const lessons = () => course.paths.flatMap(p => p.lessons);
+const inWords = list => list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
+function todayText({ learning, characters: hard, missed }) {
+  const on = hard.length ? `extra ${inWords(hard)}` : '';
+  if (learning) return `Five minutes on the characters you've learned${on ? `, with ${on}` : ''}.`;
+  const back = missed ? `${plural(missed, 'call')} you still miss` : '';
+  const parts = [back, on].filter(Boolean);
+  return parts.length ? `Five minutes of callsigns, with ${parts.join(' and ')}.`
+    : 'Five minutes of callsigns. Once you have a few runs, it will be made from what you find hard.';
+}
+
+function drawGoal() {
+  const { goal } = settings, state = info.goal;
+  $('goalForm').hidden = !!goal;
+  $('goalShown').hidden = !goal;
+  if (!goal) {
+    const now = info.fastest_wpm || 0;
+    const ahead = GOALS.filter(v => v > now);
+    $('gSpeed').replaceChildren(...(ahead.length ? ahead : [Math.ceil(now / 10) * 10 + 10]).map(v => new Option(speedText(v), v)));
+    $('gSpeed').value = GOALS.find(v => v >= now + 4) || $('gSpeed').value;
+    return;
+  }
+  const now = state && state.now_wpm, left = Math.ceil((goal.due - Date.now()) / DAY), reached = state && state.reached;
+  $('goalText').textContent = reached ? `You did it: ${speedText(goal.wpm)}, copied cleanly in a full run.` : `Copy callsigns at ${speedText(goal.wpm)} by ${dayText(goal.due)}.`;
+  const from = goal.from_wpm ? Math.min(goal.from_wpm, goal.wpm - 1) : 0;
+  $('goalBar').value = reached ? 1 : now ? Math.max(0, Math.min(1, (now - from) / (goal.wpm - from))) : 0;
+  const more = goal.wpm - (now || 0);
+  $('goalPace').textContent = reached ? 'Time for a new one?'
+    : !now ? 'Finish a run of 50 calls to see how far you are.'
+    : left < 1 ? `The day has passed. Your recent best is ${speedText(now)}. Set a new date and carry on.`
+    : more <= 0 ? 'You have been this fast before. Do it once more to reach your goal.'
+    : `Your recent best is ${speedText(now)}, with ${plural(left, 'day')} to go. ${left >= 14 ? `That's about ${(more * (settings.unit === 'cpm' ? 5 : 1) / (left / 7)).toFixed(1)} ${unitName()} a week.` : ''}`;
+}
+async function setGoal() {
+  const due = new Date();
+  due.setMonth(due.getMonth() + +$('gWhen').value);
+  await saveSettings({ goal: { wpm: +$('gSpeed').value, set: Date.now(), due: due.getTime(), from_wpm: info.goal ? info.goal.now_wpm : info.fastest_wpm } });
+  await loadOverview();
+  drawGoal();
+  $('goalClear').focus();
+}
+
+async function openLesson(id) {
+  notice();
+  await loadCourse();
+  if (!course) return;
+  const all = lessons(), at = all.findIndex(l => l.id === id), lesson = all[at];
+  const path = course.paths.find(p => p.lessons.includes(lesson));
+  const s = course.standings[id];
+  lessonId = id;
+  $('lPath').textContent = `${path.title}, lesson ${path.lessons.indexOf(lesson) + 1} of ${path.lessons.length}`;
+  $('lTitle').textContent = lesson.title;
+  $('lAbout').textContent = lesson.about;
+  const few = lesson.characters.length > 0 && lesson.characters.length <= 7;
+  $('lHear').hidden = !few;
+  $('lKeys').innerHTML = few ? [...lesson.characters].map(c => {
+    const marks = [...course.patterns[c]];
+    return `<button class="key" data-key="${esc(c)}" aria-label="Hear ${esc(SAY[c] || c)}: ${marks.map(m => m === '-' ? 'dash' : 'dot').join(' ')}"><b>${esc(c)}</b><span aria-hidden="true">${marks.map(m => `<i class="${m === '-' ? 'dah' : 'dit'}"></i>`).join('')}</span></button>`;
+  }).join('') : '';
+  $('lFacts').innerHTML = fact('To copy', lesson.count) + fact(lesson.wpm ? 'Speed' : 'Each letter at', speedText(lesson.wpm || settings.course_wpm)) +
+    fact('To pass', percent(course.pass)) + fact('Your best', s ? percent(s.best) : 'Not tried');
+  $('lBefore').hidden = at === 0;
+  $('lAfter').hidden = at === all.length - 1;
+  $('lBefore').onclick = () => openLesson(all[at - 1].id);
+  $('lAfter').onclick = () => openLesson(all[at + 1].id);
+  show('lesson');
+}
+const startLesson = () => begin({ kind: 'lesson', id: lessonId });
 
 // ---------------------------------------------------------------- training
 
@@ -728,7 +904,31 @@ async function startTraining() {
 // ---------------------------------------------------------------- settings
 
 /** Settings that are a plain value in one control. */
-const PLAIN = { sPitch: 'pitch', sVary: 'vary_pitch', sEnd: 'end_signal', sCall: 'callsign', sUnit: 'unit', sTheme: 'theme', sSize: 'text_size', sHide: 'hide_progress', sSpeech: 'speech' };
+const PLAIN = { sPitch: 'pitch', sVary: 'vary_pitch', sEnd: 'end_signal', sCall: 'callsign', sUnit: 'unit', sTheme: 'theme', sSize: 'text_size', sHide: 'hide_progress', sRace: 'race', sSpeech: 'speech' };
+
+/** Real radio sound: its sliders, and some mixes to start from. */
+const BAND = { bNoise: 'noise', bFading: 'fading', bNearby: 'nearby', bUneven: 'uneven' };
+const MIXES = {
+  quiet: { noise: 25, fading: 15, nearby: 10, uneven: 20 },
+  busy: { noise: 50, fading: 50, nearby: 50, uneven: 40 },
+  rough: { noise: 75, fading: 70, nearby: 60, uneven: 60 },
+};
+function showBand() {
+  const { band } = settings;
+  $('bOn').checked = band.on;
+  $('bandParts').hidden = !band.on;
+  for (const [id, key] of Object.entries(BAND)) {
+    $(id).value = band[key];
+    $(id).nextElementSibling.textContent = `${band[key]}%`;
+  }
+  const same = Object.keys(MIXES).find(m => Object.entries(MIXES[m]).every(([key, value]) => band[key] === value));
+  $('bPreset').value = same || 'own';
+  $('bCallers').value = band.callers;
+}
+async function changeBand(changes) {
+  await saveSettings({ band: { ...settings.band, ...changes } });
+  showBand();
+}
 
 async function openSettings() {
   for (const [id, key] of Object.entries(PLAIN)) {
@@ -737,6 +937,7 @@ async function openSettings() {
   }
   $('sSpeech').querySelector('[value=voice]').disabled = !voice;
   showVolume();
+  showBand();
   $('sCalls').value = settings.use_list ? 'list' : 'made';
   $('sCalls').querySelector('[value=list]').disabled = !settings.list_name;
   $('sCalls').querySelector('[value=list]').textContent = settings.list_name || 'My own list (load one first)';
@@ -817,9 +1018,9 @@ function wire() {
   });
   click('hear', () => setupTest(setupSpeed() || settings.start_wpm));
   click('welcomeGo', async () => {
-    const wpm = setupSpeed();
+    const wpm = setupSpeed(), beginner = document.querySelector('[name=sp]:checked').value === 'new';
     await saveSettings({ welcomed: true, ...(wpm && { start_wpm: wpm, training: { ...settings.training, start_wpm: wpm } }) });
-    go('home');
+    go(beginner ? 'course' : 'home');
   });
 
   // Run
@@ -857,6 +1058,19 @@ function wire() {
   click('moreRuns', () => { allRuns = true; drawProgress(); });
   click('export', exportCsv);
 
+  // Course
+  click('nextGo', () => openLesson(course.next));
+  click('todayGo', () => begin({ kind: 'today' }));
+  $('goalForm').onsubmit = e => { e.preventDefault(); setGoal(); };
+  click('goalClear', async () => { await saveSettings({ goal: null }); await loadOverview(); drawGoal(); $('gSpeed').focus(); });
+  $('cSpeed').onchange = () => saveSettings({ course_wpm: +$('cSpeed').value });
+  $('paths').onclick = e => { const b = e.target.closest('[data-lesson]'); if (b) openLesson(b.dataset.lesson); };
+  $('lKeys').onclick = e => {
+    const b = e.target.closest('[data-key]');
+    if (b) invoke('play_sample', { text: b.dataset.key, wpm: settings.course_wpm, pitch: null }).then(() => notice(), notice);
+  };
+  click('lGo', startLesson);
+
   // Training
   $('training').onchange = e => {
     if (e.target.id === 'tFor') $('tCount').value = $('tFor').value === 'minutes' ? 5 : settings.training.count;
@@ -884,6 +1098,14 @@ function wire() {
   $('sOutput').onchange = () => useOutput($('sOutput'), $('sRadio'));
   $('sVolume').oninput = () => changeVolume(+$('sVolume').value);
   click('sTest', async () => notice(await playTest($('sOutput'), $('sRadio'), settings.start_wpm)));
+  $('bOn').onchange = () => changeBand({ on: $('bOn').checked });
+  $('bPreset').onchange = () => { if (MIXES[$('bPreset').value]) changeBand(MIXES[$('bPreset').value]); };
+  $('bCallers').onchange = () => changeBand({ callers: +$('bCallers').value });
+  for (const [id, key] of Object.entries(BAND)) {
+    $(id).oninput = () => { $(id).nextElementSibling.textContent = `${$(id).value}%`; };
+    $(id).onchange = () => changeBand({ [key]: +$(id).value });
+  }
+  click('bHear', () => invoke('play_band').then(() => notice(), notice));
   click('setupAgain', startSetup);
   $('sCalls').onchange = () => saveSettings({ use_list: $('sCalls').value === 'list' });
   click('sLoad', () => $('sFile').click());
@@ -903,6 +1125,7 @@ function onKey(e) {
     F5: () => {
       if (view === 'home') begin({ kind: 'standard' });
       if (view === 'training') startTraining();
+      if (view === 'lesson') startLesson();
       if (view === 'results' && !$('goAgain').hidden) begin(lastRequest);
     },
     F6: () => { if (view === 'run') hearAgain(); },

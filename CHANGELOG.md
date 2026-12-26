@@ -1,5 +1,15 @@
 # Changes
 
+## Next version
+
+- A course, from your first letter to a busy band. The whole syllabus is on one page, and you can start anywhere
+- Lessons for sounds that are easy to confuse, including one made from your own mix-ups
+- Today's practice: five minutes made from what you find hard
+- Set a goal, and see it as a line on your progress chart
+- Real radio sound, with separate controls for static, fading, nearby stations, uneven sending and pile-ups. It is off unless you switch it on
+- Race your best run, with a marker on the dial
+- Fixed: on Linux, dropdown lists were hard to read in dark mode
+
 ## 0.1.0
 
 The first version.

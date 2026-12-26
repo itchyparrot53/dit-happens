@@ -10,7 +10,7 @@
 <body>
 
 <div class="bar" id="top" hidden><header><strong>Dit Happens</strong>
-  <nav aria-label="Main"><button data-go="home">Practice</button><button data-go="training">Training</button><button data-go="progress">Progress</button><button data-go="settings">Settings</button><button data-go="help">Help</button></nav>
+  <nav aria-label="Main"><button data-go="home">Practice</button><button data-go="course">Course</button><button data-go="training">Training</button><button data-go="progress">Progress</button><button data-go="settings">Settings</button><button data-go="help">Help</button></nav>
   <button class="who" id="who1" data-go="settings" data-at="sCall"></button></header></div>
 <main>
 <p id="note" class="note" role="alert" hidden></p>
@@ -45,6 +45,7 @@
       <h1 tabindex="-1">How fast can you copy callsigns?</h1>
       <p class="muted">A rough guess is fine. The speed adjusts after every call.</p>
       <fieldset class="choices"><legend class="sr">Starting speed</legend>
+        <label><input type="radio" name="sp" value="new"> I'm new to Morse <b>Start the course</b></label>
         <label id="wKeep"><input type="radio" name="sp" value="keep"> Keep my speed <b></b></label>
         <label><input type="radio" name="sp" value="12"> I'm still learning <b>12 WPM</b></label>
         <label><input type="radio" name="sp" value="20" checked> Not sure, or a bit rusty <b>20 WPM</b></label>
@@ -64,14 +65,42 @@
   <div class="dial" id="dialHome" aria-hidden="true"></div>
   <div class="row"><label for="start">Starting speed</label><button class="btn square" id="slower" aria-label="Slower">−</button><select id="start"></select><button class="btn square" id="faster" aria-label="Faster">+</button><button class="btn" id="hearStart">Hear it</button></div>
   <button class="link" id="settled" hidden></button>
+  <button class="link" id="homeCourse" data-go="course">New to Morse? Start with the course</button>
   <div class="starts">
-    <button class="btn main start" data-run="standard"><b>Start 50 calls<kbd>F5</kbd></b><span>Counts towards your best score</span></button>
+    <button class="btn main start" data-run="standard"><b>Start 50 calls<kbd>F5</kbd></b><span id="homeCounts">Counts towards your best score</span></button>
     <button class="btn start" data-run="quick"><b>Quick 10</b><span>A short warm-up</span></button>
     <button class="btn start" id="retry" data-run="stillmissed" hidden><b>Practise misses</b><span></span></button>
   </div>
   <ol class="how" id="how"><li>Listen to the callsign</li><li>Type what you heard</li><li>Press Enter for the next one</li></ol>
   <div class="facts" id="homeFacts"></div>
   <p class="muted foot"><span id="homeCalls"></span> <span id="homeSound"></span></p>
+  <button class="link" id="homeBand" data-go="settings" data-at="bOn">Real radio sound is on. Change it</button>
+</section>
+
+<section id="course" hidden>
+  <h1 tabindex="-1">Course</h1>
+  <p class="muted">From your first letter to a busy band. Follow it in order, or start anywhere you like.</p>
+  <div class="pair gap">
+    <div class="card"><h2 id="nextHead"></h2><p class="muted" id="nextAbout"></p><button class="btn main" id="nextGo"></button></div>
+    <div class="card"><h2>Today's practice</h2><p class="muted" id="todayAbout"></p><button class="btn" id="todayGo">Start five minutes</button><p class="muted doneToday" id="todayDone"></p></div>
+  </div>
+  <div class="card">
+    <h2>Your goal</h2>
+    <form class="row" id="goalForm"><label for="gSpeed">Copy callsigns at</label><select id="gSpeed" class="btn"></select><label for="gWhen">in</label><select id="gWhen" class="btn"><option value="1">a month</option><option value="2">two months</option><option value="3" selected>three months</option><option value="6">six months</option><option value="12">a year</option></select><button class="btn">Set this goal</button></form>
+    <div id="goalShown"><p id="goalText"></p><progress id="goalBar" max="1" aria-label="How far you are towards your goal"></progress><p class="muted" id="goalPace"></p><button class="link" id="goalClear">Change this goal</button></div>
+  </div>
+  <div class="split courseSpeed"><h2 class="big">The whole course</h2><span class="row tight"><label for="cSpeed">Send letters at</label><select id="cSpeed" class="btn"></select></span></div>
+  <div id="paths"></div>
+</section>
+
+<section id="lesson" hidden>
+  <button class="link" data-go="course">Back to the course</button>
+  <p class="muted lessonPath" id="lPath"></p>
+  <h1 tabindex="-1" id="lTitle"></h1>
+  <p id="lAbout"></p>
+  <div class="card gap" id="lHear"><h2>Hear them first</h2><div class="keys2" id="lKeys"></div></div>
+  <div class="facts" id="lFacts"></div>
+  <div class="row"><button class="btn main" id="lGo">Start this lesson<kbd>F5</kbd></button><button class="btn" id="lBefore">Lesson before</button><button class="btn" id="lAfter">Lesson after</button></div>
 </section>
 
 <section id="training" hidden>
@@ -120,11 +149,12 @@
 <section id="run" class="mid" hidden>
   <h1 class="sr" tabindex="-1">Run in progress</h1>
   <div class="dial" id="dialRun" aria-hidden="true"></div>
-  <div class="runbar"><span>Call <b id="n">1</b><span id="ofPart"> of <span id="of">50</span></span></span><span id="clock" hidden><b id="left"></b> left</span><span class="progressOnly"><b id="spd"></b></span><span class="progressOnly">Score <b id="tot">0</b></span></div>
-  <label for="entry" class="sr">Callsign you heard</label>
+  <div class="runbar"><span><span id="nWord">Call</span> <b id="n">1</b><span id="ofPart"> of <span id="of">50</span></span></span><span id="clock" hidden><b id="left"></b> left</span><span class="progressOnly"><b id="spd"></b></span><span class="progressOnly"><span id="totWord">Score</span> <b id="tot">0</b></span></div>
+  <p class="progressOnly muted" id="raceBy" hidden></p>
+  <label for="entry" class="sr">What you heard</label>
   <input id="entry" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" aria-describedby="hint">
   <p id="hint"></p>
-  <div class="row"><button class="btn" id="again">Hear again, half points<kbd>F6</kbd></button><button class="btn" id="pause">Pause<kbd>Esc</kbd></button></div>
+  <div class="row"><button class="btn" id="again"><span id="againWord">Hear again, half points</span><kbd>F6</kbd></button><button class="btn" id="pause">Pause<kbd>Esc</kbd></button></div>
   <div class="last" id="last"></div>
   <div class="sr" aria-live="assertive" id="say"></div>
 </section>
@@ -142,10 +172,10 @@
     <h1 tabindex="-1" class="score" id="rscore"></h1>
     <p id="rline"></p>
     <div class="note plain" id="unsaved" role="alert" hidden><p id="unsavedText"></p><button class="btn small" id="saveAgain">Try again</button><button class="btn small" id="copyResults">Copy results</button></div>
-    <div class="row gap"><button class="btn" id="fix"></button><button class="btn" id="goAgain">Go again<kbd>F5</kbd></button></div>
+    <div class="row gap"><button class="btn main" id="nextLesson" hidden></button><button class="btn" id="fix"></button><button class="btn" id="goAgain">Go again<kbd>F5</kbd></button></div>
   </div>
   <div class="facts" id="rfacts"></div>
-  <div class="block"><h2>Speed through the run</h2><div id="trace"></div></div>
+  <div class="block" id="traceBlock"><h2>Speed through the run</h2><div id="trace"></div></div>
   <div class="block"><div class="titleRow"><h2 id="callsTitle"></h2><button class="link" id="allCalls"></button></div><div class="wide" id="calls"></div></div>
   <button class="link" id="delete">Delete this run</button>
 </section>
@@ -182,6 +212,20 @@
       <label class="tick"><input type="checkbox" id="sEnd"> Send AR at the end of a run</label>
     </div>
   </div>
+  <div class="card" id="bandCard">
+    <h2>Real radio sound</h2>
+    <p class="muted">Makes practice sound like a receiver on a real band. Your best score and HST runs stay on perfect Morse, so runs with this on don't count towards your best. The course has its own lessons for it.</p>
+    <label class="tick"><input type="checkbox" id="bOn"> Make it sound like a real radio</label>
+    <div class="set gap" id="bandParts">
+      <label for="bPreset">Conditions</label><select id="bPreset"><option value="quiet">A quiet evening</option><option value="busy">A busy evening</option><option value="rough">A rough night</option><option value="own">My own mix</option></select>
+      <label for="bNoise">Static and crackles</label><span class="row tight"><input type="range" id="bNoise" min="0" max="100" step="5"><span class="amount"></span></span>
+      <label for="bFading">Fading</label><span class="row tight"><input type="range" id="bFading" min="0" max="100" step="5"><span class="amount"></span></span>
+      <label for="bNearby">Other stations nearby</label><span class="row tight"><input type="range" id="bNearby" min="0" max="100" step="5"><span class="amount"></span></span>
+      <label for="bUneven">Uneven sending by hand</label><span class="row tight"><input type="range" id="bUneven" min="0" max="100" step="5"><span class="amount"></span></span>
+      <label for="bCallers">Pile-ups</label><div><select id="bCallers"><option value="1">Off, one station at a time</option><option value="2">Two stations at once</option><option value="3">Three at once</option><option value="4">Four at once</option><option value="5">Five at once</option></select><p class="muted">Several stations call together. Type any one you can make out, and the others call again.</p></div>
+      <span></span><div><button class="btn" id="bHear">Hear it</button></div>
+    </div>
+  </div>
   <div class="card">
     <h2>Callsigns to practise</h2>
     <div class="set">
@@ -196,6 +240,7 @@
       <label for="sSize">Text size</label><select id="sSize"><option value="">Standard</option><option value="large">Large</option></select>
       <label for="sSpeech">Read each result aloud</label><div><select id="sSpeech"><option value="off">No</option><option value="reader">With my screen reader</option><option value="voice">With the computer's voice</option></select><p class="muted">The next call then waits for Enter, so speech never covers the Morse.</p></div>
       <label class="tick"><input type="checkbox" id="sHide"> Hide speed and score during a run</label>
+      <label class="tick"><input type="checkbox" id="sRace"> Race my best: show my best run on the dial</label>
     </div>
   </div>
   <button class="link" id="setupAgain">Go through the first-time setup again</button>
@@ -218,6 +263,14 @@
       <tr><td><kbd>F1</kbd></td><td>This page</td></tr>
     </tbody></table>
     <p class="gap">If "/" is hard to reach on your keyboard, a dash works too. On a Mac, you may need to hold Fn with the F keys.</p>
+  </div>
+  <div class="card">
+    <h2>Racing your best</h2>
+    <p>During a full run, the small triangle on the dial shows how fast your best run was at the same call. Under the speed you can see how many points you are ahead or behind. You can switch this off in Settings.</p>
+  </div>
+  <div class="card">
+    <h2>Pile-ups</h2>
+    <p>With pile-ups on, several stations call at the same time. Listen for one pitch, and type that call. The others keep calling until you've answered them all. If you press Enter with nothing typed, one of them counts as missed.</p>
   </div>
   <div class="card">
     <h2>How points work</h2>
