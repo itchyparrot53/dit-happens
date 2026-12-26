@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 200" role="img" aria-label="Download for Windows">
+<rect x="2" y="2" width="636" height="196" rx="20" fill="#fff" stroke="#17211d" stroke-width="4"/>
+<path transform="translate(36 52) scale(4)" d="M1 1h10.4v10.4H1zM12.6 1H23v10.4H12.6zM1 12.6h10.4V23H1zM12.6 12.6H23V23H12.6z" fill="#17211d"/>
+<g font-family="'Segoe UI Variable Display','Segoe UI',Inter,system-ui,sans-serif"><text x="166" y="60" font-size="29" fill="#3f4c45">Download for</text>
+<text x="164" y="115" font-weight="600" font-size="58" letter-spacing="-1" fill="#17211d">Windows</text>
+<text x="166" y="162" font-size="29" fill="#3f4c45">Windows 10 or 11</text></g>
+<circle cx="566" cy="100" r="44" fill="#f4db93"/>
+<path d="M566 78v38m-17 -16l17 17l17 -17M547 126h38" fill="none" stroke="#17211d" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

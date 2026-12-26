@@ -26,6 +26,17 @@ your scores stay on your computer.
 
 ## Download
 
+**Click your computer:**
+
+<div align="center">
+  <a href="https://github.com/itchyparrot53/dit-happens/releases/latest/download/DitHappens-windows-setup.exe"><img src="docs/brand/download-windows.webp" width="49%" alt="Download for Windows 10 or 11" /></a>
+  <a href="https://github.com/itchyparrot53/dit-happens/releases/latest/download/DitHappens-mac.dmg"><img src="docs/brand/download-mac.webp" width="49%" alt="Download for Mac, Apple or Intel" /></a>
+  <a href="https://github.com/itchyparrot53/dit-happens/releases/latest/download/DitHappens-linux-x64.deb"><img src="docs/brand/download-linux.webp" width="49%" alt="Download for Linux: Ubuntu, Mint or Debian" /></a>
+  <a href="https://github.com/itchyparrot53/dit-happens/releases/latest/download/DitHappens-linux-arm64.deb"><img src="docs/brand/download-pi.webp" width="49%" alt="Download for Raspberry Pi, 64-bit" /></a>
+</div>
+
+Or choose a particular file:
+
 | Your computer | Get this |
 | --- | --- |
 | **Windows** 10 or 11 | [Installer](https://github.com/itchyparrot53/dit-happens/releases/latest/download/DitHappens-windows-setup.exe) · [Portable zip](https://github.com/itchyparrot53/dit-happens/releases/latest/download/DitHappens-windows-portable.zip) |
@@ -158,3 +169,5 @@ most use. If you try it on a Mac, Linux or a Raspberry Pi,
 GPL-3.0 or later. See [LICENSE](LICENSE). Dit Happens exists because of
 [RufzXP](http://www.rufzxp.net/) by Mathias Kolpe DL4MM and Alessandro Vitiello
 IV3XYM, which has been making operators faster for two decades.
+
+The Windows, Apple, Linux and Raspberry Pi logos belong to their owners.
