@@ -20,7 +20,7 @@ comes faster. Miss it and the next one slows down. No accounts, no internet, and
 your scores stay on your computer.
 
 <div align="center">
-  <img src="docs/images/tour.gif" width="100%" alt="A short tour: Morse plays as dots and dashes, callsigns are typed as they arrive, the dial speeds up after each right answer, and a miss shows which letter was wrong." />
+  <img src="docs/images/tour.gif" width="100%" alt="A short tour: callsigns are typed as they arrive, the dial speeds up after each right answer, and a miss shows which letter was wrong. Then the course, a lesson on S, H and 5, the real radio sound settings, and a chart of getting faster." />
   <p><sub>The real app, starting at 24 words a minute.</sub></p>
 </div>
 
@@ -73,14 +73,16 @@ hear and press Enter. That's it.
 - **Tiny.** The Windows installer is 1.2 MB.
 
 <div align="center">
-  <img src="docs/images/progress-light.png" alt="The Progress page: a chart of speed climbing over six weeks, and a list of the characters that get mixed up, each with a button to practise the pair" width="100%" />
+  <img src="docs/images/progress-light.png" alt="The Progress page: a chart of speed climbing over six weeks towards a goal, and a list of the characters that get mixed up, each with a button to practise the pair" width="100%" />
 </div>
 
 <details>
 <summary><strong>More screenshots</strong></summary>
 
 <img src="docs/images/practice-light.png" alt="The Practice page: a tuning dial set to 26 words per minute, a large Start button, and the best score" width="100%" />
-<img src="docs/images/run-light.png" alt="During a run: a large box to type in, with the last answer compared letter by letter below" width="100%" />
+<img src="docs/images/run-light.png" alt="During a run: a large box to type in, with a marker for your best run on the dial and the last answer compared letter by letter below" width="100%" />
+<img src="docs/images/course-light.png" alt="The course: lessons shown as tiles, with the passed ones marked and the next one highlighted" width="100%" />
+<img src="docs/images/radio-light.png" alt="Real radio sound settings: sliders for static, fading, nearby stations and uneven sending, and a choice of pile-ups" width="100%" />
 <img src="docs/images/training-light.png" alt="The Training page, for choosing what to practise and how" width="100%" />
 
 
