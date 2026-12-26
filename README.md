@@ -1,12 +1,12 @@
 <div align="center">
 
-<img src="docs/brand/readme-hero.webp" width="100%" alt="Dit happens. Copy it anyway. Dit, a small round dot, hops beside Dah, a long dash, on top of a glowing radio tuning dial." />
+<img src="docs/brand/readme-hero.webp" width="100%" alt="Dit Happens. Hear a callsign. Type it. Get faster." />
 
-![Status](https://img.shields.io/badge/status-early%20version-f0c75e?style=for-the-badge&labelColor=141417)
-![CI](https://img.shields.io/github/actions/workflow/status/itchyparrot53/dit-happens/ci.yml?branch=main&style=for-the-badge&label=CI&color=f0c75e&labelColor=141417)
-![Stars](https://img.shields.io/github/stars/itchyparrot53/dit-happens?style=for-the-badge&color=f0c75e&labelColor=141417)
-![Runs on Windows, Mac and Linux](https://img.shields.io/badge/runs%20on-Windows%20·%20Mac%20·%20Linux-f0c75e?style=for-the-badge&labelColor=141417)
-![Licence](https://img.shields.io/badge/Licence-GPL--3.0-f0c75e?style=for-the-badge&labelColor=141417)
+![Status](https://img.shields.io/badge/status-early%20version-f4db93?style=for-the-badge&labelColor=e7ebe6)
+![CI](https://img.shields.io/github/actions/workflow/status/itchyparrot53/dit-happens/ci.yml?branch=main&style=for-the-badge&label=CI&color=f4db93&labelColor=e7ebe6)
+![Stars](https://img.shields.io/github/stars/itchyparrot53/dit-happens?style=for-the-badge&color=f4db93&labelColor=e7ebe6)
+![Runs on Windows, Mac and Linux](https://img.shields.io/badge/runs%20on-Windows%20·%20Mac%20·%20Linux-f4db93?style=for-the-badge&labelColor=e7ebe6)
+![Licence](https://img.shields.io/badge/Licence-GPL--3.0-f4db93?style=for-the-badge&labelColor=e7ebe6)
 
 **[Download](#download)** ·
 **[Quick start](#quick-start)** · **[User guide](docs/guide.md)**
@@ -21,7 +21,7 @@ your scores stay on your computer.
 
 <div align="center">
   <img src="docs/images/tour.gif" width="100%" alt="A short tour: Morse plays as dots and dashes, callsigns are typed as they arrive, the dial speeds up after each right answer, and a miss shows which letter was wrong." />
-  <p><sub>The real app, starting at 24 words a minute. Imagine the beeps.</sub></p>
+  <p><sub>The real app, starting at 24 words a minute.</sub></p>
 </div>
 
 ## Download
@@ -54,32 +54,23 @@ hear and press Enter. That's it.
 - **Familiar.** The same scoring as RufzXP, checked against 218 recorded calls.
 - **Careful.** It never picks an output that looks like your radio, and warns you
   if you do.
+- **Readable.** Large, clear text that you can make larger still. No mouse needed.
 - **Private.** It never goes online. Your scores are plain files you can open.
 - **Tiny.** The Windows installer is 1.2 MB.
 
 <div align="center">
-  <img src="docs/images/progress-dark.png" alt="The Progress page: a chart of speed climbing over six weeks, and a list of the characters that get mixed up, each with a button to practise the pair" width="100%" />
+  <img src="docs/images/progress-light.png" alt="The Progress page: a chart of speed climbing over six weeks, and a list of the characters that get mixed up, each with a button to practise the pair" width="100%" />
 </div>
 
 <details>
 <summary><strong>More screenshots</strong></summary>
 
-<img src="docs/images/practice-dark.png" alt="The Practice page: a tuning dial set to 26 words per minute, a large Start button, and the best score" width="100%" />
-<img src="docs/images/run-dark.png" alt="During a run: a large box to type in, with the last answer compared letter by letter below" width="100%" />
-<img src="docs/images/training-dark.png" alt="The Training page, for choosing what to practise and how" width="100%" />
-<img src="docs/images/practice-light.png" alt="The Practice page in light mode" width="100%" />
+<img src="docs/images/practice-light.png" alt="The Practice page: a tuning dial set to 26 words per minute, a large Start button, and the best score" width="100%" />
+<img src="docs/images/run-light.png" alt="During a run: a large box to type in, with the last answer compared letter by letter below" width="100%" />
+<img src="docs/images/training-light.png" alt="The Training page, for choosing what to practise and how" width="100%" />
+
 
 </details>
-
-## Meet Dit and Dah
-
-<div align="center">
-  <img src="docs/brand/dit-and-dah.webp" alt="Dit and Dah in four moods: listening, got it, missed it, and off the air" width="100%" />
-</div>
-
-Every callsign you'll ever hear is made of these two. They're drawn to scale: a
-dah is exactly three dits long, and they always stand one dit apart. Side by side
-like this, they spell the letter A.
 
 ---
 
