@@ -70,7 +70,7 @@ hear and press Enter. That's it.
   if you do.
 - **Readable.** Large, clear text that you can make larger still. No mouse needed.
 - **Private.** It never goes online. Your scores are plain files you can open.
-- **Tiny.** The Windows installer is 1.2 MB.
+- **Tiny.** The Windows installer is 1.3 MB.
 
 <div align="center">
   <img src="docs/images/progress-light.png" alt="The Progress page: a chart of speed climbing over six weeks towards a goal, and a list of the characters that get mixed up, each with a button to practise the pair" width="100%" />
