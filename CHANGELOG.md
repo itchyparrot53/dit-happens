@@ -14,3 +14,4 @@ The first version.
 - Plays only on the sound output you choose, and warns you if it looks like a radio
 - Light, dark, large text, keyboard use and spoken results
 - For Windows, Mac and Linux, including Raspberry Pi
+- A simple Windows installer. Removing the app keeps your scores unless you say otherwise

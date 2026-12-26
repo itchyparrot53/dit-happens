@@ -39,7 +39,7 @@ function notes() {
 | Any other recent Linux | \`DitHappens-linux-x64.AppImage\` |
 | Raspberry Pi and other 64-bit ARM Linux | the same, with \`arm64\` in the name |
 
-These files aren't signed yet, so your computer will probably warn you the first time. The installation guide, \`docs/install.md\`, shows what to do.
+These files aren't signed yet, so your computer will probably warn you the first time. [Here's what to press](https://github.com/itchyparrot53/dit-happens/blob/main/docs/install.md).
 
 \`SHA256SUMS.txt\` lets you check that a download is complete. \`THIRD-PARTY-LICENSES.txt\` lists the open source software inside.`;
 }
