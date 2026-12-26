@@ -1,90 +1,169 @@
-# Dit Happens
+<div align="center">
 
-[![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
-[![Licence: GPL v3 or later](https://img.shields.io/badge/licence-GPL--3.0--or--later-blue)](LICENSE)
+<img src="docs/brand/readme-hero.webp" width="100%" alt="Dit happens. Copy it anyway. Dit, a small round dot, hops beside Dah, a long dash, on top of a glowing radio tuning dial." />
 
-**Get faster at copying callsigns in Morse code.** You hear a callsign and type it. Get it right and the next one is faster. Miss it and the next one is slower. You soon settle at the edge of what you can copy, which is where practice helps most.
+![Status](https://img.shields.io/badge/status-early%20version-f0c75e?style=for-the-badge&labelColor=141417)
+![CI](https://img.shields.io/github/actions/workflow/status/itchyparrot53/dit-happens/ci.yml?branch=main&style=for-the-badge&label=CI&color=f0c75e&labelColor=141417)
+![Stars](https://img.shields.io/github/stars/itchyparrot53/dit-happens?style=for-the-badge&color=f0c75e&labelColor=141417)
+![Runs on Windows, Mac and Linux](https://img.shields.io/badge/runs%20on-Windows%20·%20Mac%20·%20Linux-f0c75e?style=for-the-badge&labelColor=141417)
+![Licence](https://img.shields.io/badge/Licence-GPL--3.0-f0c75e?style=for-the-badge&labelColor=141417)
 
-Free, works offline, and needs no account. For Windows, Mac and Linux.
+**[Download](#download)** ·
+**[Quick start](#quick-start)** · **[User guide](docs/guide.md)**
 
-![The practice screen, with a tuning dial showing the starting speed and a large Start button](docs/images/practice.png)
+</div>
+
+## What is Dit Happens?
+
+A Morse code trainer for callsigns. You hear one, you type it, and the next one
+comes faster. Miss it and the next one slows down. No accounts, no internet, and
+your scores stay on your computer.
+
+<div align="center">
+  <img src="docs/images/tour.gif" width="100%" alt="A short tour: Morse plays as dots and dashes, callsigns are typed as they arrive, the dial speeds up after each right answer, and a miss shows which letter was wrong." />
+  <p><sub>The real app, starting at 24 words a minute. Imagine the beeps.</sub></p>
+</div>
 
 ## Download
 
 | Your computer | Get this |
-|---|---|
-| **Windows** 10 or 11 | [Installer](../../releases/latest/download/DitHappens-windows-setup.exe), or [portable zip](../../releases/latest/download/DitHappens-windows-portable.zip) to run without installing |
-| **Mac** with macOS 12 or later, Apple or Intel | [Disk image](../../releases/latest/download/DitHappens-mac.dmg) |
-| **Linux** | [AppImage](../../releases/latest/download/DitHappens-linux-x64.AppImage) for most systems, [.deb](../../releases/latest/download/DitHappens-linux-x64.deb) for Ubuntu, Debian and Mint, [.rpm](../../releases/latest/download/DitHappens-linux-x64.rpm) for Fedora |
-| **Raspberry Pi** and other 64-bit ARM Linux | [AppImage](../../releases/latest/download/DitHappens-linux-arm64.AppImage), [.deb](../../releases/latest/download/DitHappens-linux-arm64.deb) or [.rpm](../../releases/latest/download/DitHappens-linux-arm64.rpm) |
+| --- | --- |
+| **Windows** 10 or 11 | [Installer](https://github.com/itchyparrot53/dit-happens/releases/latest/download/DitHappens-windows-setup.exe) · [Portable zip](https://github.com/itchyparrot53/dit-happens/releases/latest/download/DitHappens-windows-portable.zip) |
+| **Mac**, Apple or Intel, macOS 12+ | [Disk image](https://github.com/itchyparrot53/dit-happens/releases/latest/download/DitHappens-mac.dmg) |
+| **Linux** | [AppImage](https://github.com/itchyparrot53/dit-happens/releases/latest/download/DitHappens-linux-x64.AppImage) · [.deb](https://github.com/itchyparrot53/dit-happens/releases/latest/download/DitHappens-linux-x64.deb) · [.rpm](https://github.com/itchyparrot53/dit-happens/releases/latest/download/DitHappens-linux-x64.rpm) |
+| **Raspberry Pi**, 64-bit | [AppImage](https://github.com/itchyparrot53/dit-happens/releases/latest/download/DitHappens-linux-arm64.AppImage) · [.deb](https://github.com/itchyparrot53/dit-happens/releases/latest/download/DitHappens-linux-arm64.deb) · [.rpm](https://github.com/itchyparrot53/dit-happens/releases/latest/download/DitHappens-linux-arm64.rpm) |
 
-**Your computer will probably warn you the first time**, because the downloads aren't signed yet. The [installation guide](docs/install.md) shows what you'll see and what to press.
+**Got a warning?** You probably will. The downloads aren't signed yet, so Windows
+and Mac ask you to confirm the first time.
+[Here's what to press](docs/install.md).
 
-> **This is an early version.** The Mac and Linux versions are built and tested automatically, but we haven't heard from anyone using them yet. If something is wrong, [please say so](../../issues/new/choose).
+## Quick start
 
-## What it does
+**1. Say who you are.** Enter your callsign, or pick "I don't have one yet".
 
-- **Three sensible ways to start:** a full run of 50 calls, a quick 10, or just the calls you still miss
-- **Shows what you misheard:** "A left out" or "B heard as 6", and you can hear any call again
-- **Remembers everything:** your speed over time, and which characters you mix up, with practice for each pair
-- **Training your way:** choose the characters, abbreviations or your own callsign list, with longer gaps for learners
-- **Same scoring as RufzXP,** checked against 218 calls recorded from it. There is an HST championship mode too
-- **Careful with radios:** it plays only on the sound output you choose, and warns you if that looks like a transceiver
-- **Easy to use:** large text, light and dark, everything by keyboard, and results read aloud if you want
+**2. Check your sound.** Play the test and set a comfortable volume.
 
-| | |
-|---|---|
-| ![During a run: a large box to type in, with the last answer compared letter by letter below it](docs/images/run.png) | ![Progress: a chart of speed over time and a list of characters that get mixed up](docs/images/progress.png) |
+**3. Pick a speed and press F5.** Fifty callsigns, one at a time. Type what you
+hear and press Enter. That's it.
 
-## First run
+## Why Dit Happens?
 
-1. Open Dit Happens and enter your callsign, or choose "I don't have one yet".
-2. Play the test sound and set a comfortable volume.
-3. Pick a rough speed, then press **Start 50 calls** or **F5**.
+- **Adaptive.** Right goes faster, wrong goes slower. You're always at your edge.
+- **Honest.** "M heard as S." See exactly what you missed, and hear it again.
+- **Personal.** It spots the characters you mix up and builds practice from them.
+- **Familiar.** The same scoring as RufzXP, checked against 218 recorded calls.
+- **Careful.** It never picks an output that looks like your radio, and warns you
+  if you do.
+- **Private.** It never goes online. Your scores are plain files you can open.
+- **Tiny.** The Windows installer is 1.2 MB.
+
+<div align="center">
+  <img src="docs/images/progress-dark.png" alt="The Progress page: a chart of speed climbing over six weeks, and a list of the characters that get mixed up, each with a button to practise the pair" width="100%" />
+</div>
+
+<details>
+<summary><strong>More screenshots</strong></summary>
+
+<img src="docs/images/practice-dark.png" alt="The Practice page: a tuning dial set to 26 words per minute, a large Start button, and the best score" width="100%" />
+<img src="docs/images/run-dark.png" alt="During a run: a large box to type in, with the last answer compared letter by letter below" width="100%" />
+<img src="docs/images/training-dark.png" alt="The Training page, for choosing what to practise and how" width="100%" />
+<img src="docs/images/practice-light.png" alt="The Practice page in light mode" width="100%" />
+
+</details>
+
+## Meet Dit and Dah
+
+<div align="center">
+  <img src="docs/brand/dit-and-dah.webp" alt="Dit and Dah in four moods: listening, got it, missed it, and off the air" width="100%" />
+</div>
+
+Every callsign you'll ever hear is made of these two. They're drawn to scale: a
+dah is exactly three dits long, and they always stand one dit apart. Side by side
+like this, they spell the letter A.
+
+---
+
+<details>
+<summary><strong>Keyboard shortcuts</strong></summary>
+
+You can do everything from the keyboard.
 
 | Key | What it does |
-|---|---|
+| --- | --- |
 | `Enter` | Send your answer |
 | `F5` | Start, or go again |
 | `F6` | Hear the call again, for half points |
 | `Esc` | Pause |
-| `Page Up`, `Page Down` | Volume |
+| `Page Up` `Page Down` | Volume |
+| `F1` | Help |
 
-The [user guide](docs/guide.md) covers the rest.
+On a Mac laptop, hold `Fn` with the F keys.
 
-## Your data
+</details>
 
-Everything stays on your computer, in plain files you can open and back up. The app never goes online. The [user guide](docs/guide.md#where-your-files-are) says where the files are.
+<details>
+<summary><strong>Ways to practise</strong></summary>
 
-## Build it yourself
+| Mode | What you get |
+| --- | --- |
+| **50 calls** | The full run. It counts towards your best score. |
+| **Quick 10** | A warm-up. |
+| **Your misses** | Just the calls you still get wrong, a little slower. |
+| **Training** | Characters you choose, abbreviations, made-up callsigns or your own list. Longer gaps for learners. |
+| **HST** | Championship rules: 50 calls, five with a slash, no pausing. |
 
-You need [Rust](https://rustup.rs), [Node.js](https://nodejs.org) 22 or later, and [Tauri's requirements](https://v2.tauri.app/start/prerequisites/) for your system. Linux also needs `libasound2-dev`, `libdbus-1-dev` and `patchelf`.
+The [user guide](docs/guide.md) covers each one, plus using it with a radio
+connected, with a screen reader, and where your files are.
 
-```sh
-cd desktop
+</details>
+
+<details>
+<summary><strong>Is it the same as RufzXP?</strong></summary>
+
+The scoring and speed steps are, so your scores mean the same in both. The
+[formula is written up here](docs/scoring.md).
+
+Everything else is new. This is a separate program, written from scratch, and
+isn't connected with or endorsed by the authors of RufzXP. Scores here don't
+count on [the RufzXP world list](http://www.rufzxp.net/).
+
+</details>
+
+<details id="development">
+<summary><strong>Development</strong></summary>
+
+You need [Rust](https://rustup.rs), [Node.js](https://nodejs.org) 22+ and
+[Tauri's requirements](https://v2.tauri.app/start/prerequisites/). Linux also
+needs `libasound2-dev`, `libdbus-1-dev` and `patchelf`.
+
+```bash
+git clone https://github.com/itchyparrot53/dit-happens.git
+cd dit-happens/desktop
 npm ci
-npx tauri build
+npx tauri build           # the app, in target/release
+cargo test --workspace    # the tests
 ```
 
-The program appears in `target/release`, and the installers in `target/release/bundle`.
+A Rust engine, a small Tauri app around it, and plain HTML, CSS and JavaScript
+for the screens. How it fits together is in
+[docs/architecture.md](docs/architecture.md), and how to release is in
+[docs/releasing.md](docs/releasing.md).
 
-## Help out
+</details>
 
-You don't have to write code. Telling us how the Morse sounds, or what confused you, is just as useful. See [CONTRIBUTING.md](CONTRIBUTING.md).
+---
 
-| To find out about | Read |
-|---|---|
-| Installing, and warnings | [docs/install.md](docs/install.md) |
-| Using it | [docs/guide.md](docs/guide.md) |
-| The scoring formula | [docs/scoring.md](docs/scoring.md) |
-| How the code fits together | [docs/architecture.md](docs/architecture.md) |
-| Making a release | [docs/releasing.md](docs/releasing.md) |
-| What changed | [CHANGELOG.md](CHANGELOG.md) |
+**Help:** [Installing](docs/install.md) · [User guide](docs/guide.md) ·
+**Bugs and ideas:** [Issues](https://github.com/itchyparrot53/dit-happens/issues/new/choose) ·
+**Security:** [SECURITY.md](SECURITY.md) · **Contributing:**
+[CONTRIBUTING.md](CONTRIBUTING.md) · **Changes:** [CHANGELOG.md](CHANGELOG.md)
 
-## Thanks
-
-Dit Happens exists because of **RufzXP**, by Mathias Kolpe DL4MM and Alessandro Vitiello IV3XYM, which has trained and tested fast operators for two decades. This is a separate program, written from scratch, and is not connected with or endorsed by them. Scores here don't count on [the RufzXP world list](http://www.rufzxp.net/).
+Built with **Opus 5.6** in Claude Code. An early version: Windows has had the
+most use. If you try it on a Mac, Linux or a Raspberry Pi,
+[tell me how it went](https://github.com/itchyparrot53/dit-happens/issues/new/choose).
 
 ## Licence
 
-[GNU General Public License](LICENSE), version 3 or later. You may use, share and change it. If you pass on a changed version, share its source under the same licence.
+GPL-3.0 or later. See [LICENSE](LICENSE). Dit Happens exists because of
+[RufzXP](http://www.rufzxp.net/) by Mathias Kolpe DL4MM and Alessandro Vitiello
+IV3XYM, which has been making operators faster for two decades.

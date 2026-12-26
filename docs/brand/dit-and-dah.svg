@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 340" role="img" aria-label="Dit and Dah in four moods"><defs>
+  <linearGradient id="body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#e9b440"/></linearGradient>
+  <linearGradient id="lit" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3dea0"/><stop offset="1" stop-color="#dfc37c"/></linearGradient>
+  <linearGradient id="fade"><stop offset=".1" stop-color="#000"/><stop offset=".24" stop-color="#fff"/><stop offset=".76" stop-color="#fff"/><stop offset=".9" stop-color="#000"/></linearGradient>
+  <radialGradient id="glow"><stop offset="0" stop-color="#f0c75e" stop-opacity=".2"/><stop offset="1" stop-color="#f0c75e" stop-opacity="0"/></radialGradient>
+  <mask id="ends"><rect width="1280" height="640" fill="url(#fade)"/></mask>
+  <filter id="blur" x="-20%" y="-150%" width="140%" height="400%"><feGaussianBlur stdDeviation="34"/></filter>
+</defs>
+<rect width="1280" height="340" fill="#0f0f11"/><rect x="24" y="24" width="302" height="292" rx="14" fill="#17171a" stroke="#2a2a2f"/><ellipse cx="175" cy="156" rx="150" ry="90" fill="url(#glow)"/>
+  <ellipse cx="87" cy="188.2" rx="18.04" ry="3.08" fill="#000" opacity="0.42"/>
+      <g transform="rotate(0 87 186)">
+        <rect x="65" y="142" width="44" height="44" rx="22" fill="url(#body)"/>
+        <rect x="79.74" y="156.795" width="3.9599999999999995" height="8.25" rx="1.9799999999999998" fill="#0f0f11"/><rect x="94.7" y="156.795" width="3.9599999999999995" height="8.25" rx="1.9799999999999998" fill="#0f0f11"/><path d="M83.92 171.48q3.08 3.52 6.16 0" fill="none" stroke="#0f0f11" stroke-width="2.42" stroke-linecap="round" stroke-linejoin="round"/></g><ellipse cx="219" cy="188.2" rx="54.12" ry="3.08" fill="#000" opacity="0.42"/>
+      <g transform="rotate(0 219 186)">
+        <rect x="153" y="142" width="132" height="44" rx="22" fill="url(#body)"/>
+        <rect x="207.34000000000003" y="156.795" width="3.9599999999999995" height="8.25" rx="1.9799999999999998" fill="#0f0f11"/><rect x="222.3" y="156.795" width="3.9599999999999995" height="8.25" rx="1.9799999999999998" fill="#0f0f11"/><path d="M215.92 171.48q3.08 3.52 6.16 0" fill="none" stroke="#0f0f11" stroke-width="2.42" stroke-linecap="round" stroke-linejoin="round"/></g><path d="M75 120.08a16 16 0 0 1 24 0" fill="none" stroke="#f0c75e" stroke-width="3" stroke-linecap="round" opacity="0.8"/><path d="M66 112.64a28 28 0 0 1 42 0" fill="none" stroke="#f0c75e" stroke-width="3" stroke-linecap="round" opacity="0.45000000000000007"/>
+  <text x="48" y="262" font-family="'Segoe UI Variable Display','Segoe UI',Inter,system-ui,sans-serif" font-weight="600" font-size="22" fill="#ececea">Listening</text>
+  <text x="48" y="290" font-family="'Segoe UI Variable Display','Segoe UI',Inter,system-ui,sans-serif" font-size="17" fill="#a2a2aa">Here comes a callsign</text><rect x="334" y="24" width="302" height="292" rx="14" fill="#17171a" stroke="#2a2a2f"/><ellipse cx="485" cy="156" rx="150" ry="90" fill="url(#glow)"/>
+  <ellipse cx="397" cy="188.2" rx="12.627999999999998" ry="3.08" fill="#000" opacity="0.294"/>
+      <g transform="rotate(0 397 186)">
+        <rect x="375" y="116" width="44" height="44" rx="22" fill="url(#body)"/>
+        <path d="M385.56 137.23l3.9599999999999995 -5.28l3.9599999999999995 5.28" fill="none" stroke="#0f0f11" stroke-width="2.42" stroke-linecap="round" stroke-linejoin="round"/><path d="M400.52000000000004 137.23l3.9599999999999995 -5.28l3.9599999999999995 5.28" fill="none" stroke="#0f0f11" stroke-width="2.42" stroke-linecap="round" stroke-linejoin="round"/><path d="M392.6 145.48q4.4 6.6 8.8 0" fill="none" stroke="#0f0f11" stroke-width="2.42" stroke-linecap="round" stroke-linejoin="round"/></g><ellipse cx="529" cy="188.2" rx="45.264" ry="3.08" fill="#000" opacity="0.3512727272727273"/>
+      <g transform="rotate(0 529 186)">
+        <rect x="463" y="130" width="132" height="44" rx="22" fill="url(#body)"/>
+        <path d="M517.56 151.23l3.9599999999999995 -5.28l3.9599999999999995 5.28" fill="none" stroke="#0f0f11" stroke-width="2.42" stroke-linecap="round" stroke-linejoin="round"/><path d="M532.52 151.23l3.9599999999999995 -5.28l3.9599999999999995 5.28" fill="none" stroke="#0f0f11" stroke-width="2.42" stroke-linecap="round" stroke-linejoin="round"/><path d="M524.6 159.48q4.4 6.6 8.8 0" fill="none" stroke="#0f0f11" stroke-width="2.42" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <text x="358" y="262" font-family="'Segoe UI Variable Display','Segoe UI',Inter,system-ui,sans-serif" font-weight="600" font-size="22" fill="#ececea">Got it</text>
+  <text x="358" y="290" font-family="'Segoe UI Variable Display','Segoe UI',Inter,system-ui,sans-serif" font-size="17" fill="#a2a2aa">One step faster</text><rect x="644" y="24" width="302" height="292" rx="14" fill="#17171a" stroke="#2a2a2f"/><ellipse cx="795" cy="156" rx="150" ry="90" fill="url(#glow)"/>
+  <ellipse cx="707" cy="188.2" rx="18.04" ry="3.08" fill="#000" opacity="0.42"/>
+      <g transform="rotate(-8 707 186)">
+        <rect x="685" y="142" width="44" height="44" rx="22" fill="url(#body)"/>
+        <rect x="697.54" y="159.26999999999998" width="3.9599999999999995" height="5.9399999999999995" rx="1.9799999999999998" fill="#0f0f11"/><rect x="712.5" y="159.26999999999998" width="3.9599999999999995" height="5.9399999999999995" rx="1.9799999999999998" fill="#0f0f11"/><path d="M702.6 173.67999999999998q2.2 -3.96 4.4 -1.3199999999999998t4.4 -0.88" fill="none" stroke="#0f0f11" stroke-width="2.42" stroke-linecap="round" stroke-linejoin="round"/></g><ellipse cx="839" cy="188.2" rx="54.12" ry="3.08" fill="#000" opacity="0.42"/>
+      <g transform="rotate(4 839 186)">
+        <rect x="773" y="142" width="132" height="44" rx="22" fill="url(#body)"/>
+        <rect x="829.54" y="159.26999999999998" width="3.9599999999999995" height="5.9399999999999995" rx="1.9799999999999998" fill="#0f0f11"/><rect x="844.5" y="159.26999999999998" width="3.9599999999999995" height="5.9399999999999995" rx="1.9799999999999998" fill="#0f0f11"/><path d="M834.6 173.67999999999998q2.2 -3.96 4.4 -1.3199999999999998t4.4 -0.88" fill="none" stroke="#0f0f11" stroke-width="2.42" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <text x="668" y="262" font-family="'Segoe UI Variable Display','Segoe UI',Inter,system-ui,sans-serif" font-weight="600" font-size="22" fill="#ececea">Missed it</text>
+  <text x="668" y="290" font-family="'Segoe UI Variable Display','Segoe UI',Inter,system-ui,sans-serif" font-size="17" fill="#a2a2aa">One step slower. Dit happens.</text><rect x="954" y="24" width="302" height="292" rx="14" fill="#17171a" stroke="#2a2a2f"/><ellipse cx="1105" cy="156" rx="150" ry="90" fill="url(#glow)"/>
+  <ellipse cx="1017" cy="188.2" rx="18.04" ry="3.08" fill="#000" opacity="0.42"/>
+      <g transform="rotate(0 1017 186)">
+        <rect x="995" y="142" width="44" height="44" rx="22" fill="url(#body)"/>
+        <path d="M1005.56 160.92q3.9599999999999995 3.63 7.919999999999999 0" fill="none" stroke="#0f0f11" stroke-width="2.42" stroke-linecap="round" stroke-linejoin="round"/><path d="M1020.52 160.92q3.9599999999999995 3.63 7.919999999999999 0" fill="none" stroke="#0f0f11" stroke-width="2.42" stroke-linecap="round" stroke-linejoin="round"/><circle cx="1017" cy="171.48" r="1.936" fill="#0f0f11"/></g><ellipse cx="1149" cy="188.2" rx="54.12" ry="3.08" fill="#000" opacity="0.42"/>
+      <g transform="rotate(0 1149 186)">
+        <rect x="1083" y="142" width="132" height="44" rx="22" fill="url(#body)"/>
+        <path d="M1137.56 160.92q3.9599999999999995 3.63 7.919999999999999 0" fill="none" stroke="#0f0f11" stroke-width="2.42" stroke-linecap="round" stroke-linejoin="round"/><path d="M1152.52 160.92q3.9599999999999995 3.63 7.919999999999999 0" fill="none" stroke="#0f0f11" stroke-width="2.42" stroke-linecap="round" stroke-linejoin="round"/><circle cx="1149" cy="171.48" r="1.936" fill="#0f0f11"/></g><g font-family="'Cascadia Mono',Consolas,Menlo,'DejaVu Sans Mono',monospace" fill="#f0c75e"><text x="1031" y="128" font-size="17" opacity=".8">z</text><text x="1044" y="112" font-size="22" opacity=".5">z</text></g>
+  <text x="978" y="262" font-family="'Segoe UI Variable Display','Segoe UI',Inter,system-ui,sans-serif" font-weight="600" font-size="22" fill="#ececea">Off the air</text>
+  <text x="978" y="290" font-family="'Segoe UI Variable Display','Segoe UI',Inter,system-ui,sans-serif" font-size="17" fill="#a2a2aa">73, see you tomorrow</text></svg>
